@@ -1,0 +1,402 @@
+import pathlib, re, sys, os
+root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("TELEGRAM_SRC", "Telegram")).resolve()
+HOST, PORT, DC = "57.128.193.50", 2398, 2  # web.owpengram.org public test server
+KEY_LINES = [
+ "MIIBCgKCAQEAxUi0fsjiop7kTI+c+ATHwIs+XPcircj9WL/tNASH45/phiIvxhPU",
+ "z4T6OgUfDVpQEC8SWCuq77aZAhnpZ0rfQ+h6vEv7X970wIAPT/hbyzekyWEFmH5Q",
+ "RxSPrOMKF/V0wuTOVJcoHZW5r5cK7xsVe/otdYdOgt67kITS7pqoO1BlstRuOEHL",
+ "jhaJ/40dXocrWpDQlJP2TZFwk5JF1Pbx/2mLr/asQapc/qbQP82b+iDLW8QIBT0f",
+ "+xi4Js4k7Qo9kZSuUHUCDzmJt6Z0USBxxp/tSZRVjWRaT9ORDrdyfb/mKFSt9BtC",
+ "B5VRJ1e0q7P/9/w21T0p9uV3eNXhnPnLFQIDAQAB",
+]
+FINGERPRINT = "0xdff66c3cbd5ceeca"
+
+def cpp_key(indent):
+    lines = [f'{indent}"-----BEGIN RSA PUBLIC KEY-----\\n"']
+    lines += [f'{indent} "{l}\\n"' for l in KEY_LINES]
+    lines += [f'{indent} "-----END RSA PUBLIC KEY-----"']
+    return "\n".join(lines)
+
+# 1. ConnectionsManager.cpp: initDatacenters, switchBackend, applyDnsConfig
+p = root/"TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
+s = p.read_text()
+new_init = f'''void ConnectionsManager::initDatacenters() {{
+    // TEST BUILD: single custom MTProto server (web.owpengram.org public test server).
+    if (datacenters.find({DC}) == datacenters.end()) {{
+        Datacenter *datacenter = new Datacenter(instanceNum, {DC});
+        datacenter->addAddressAndPort("{HOST}", {PORT}, 0, "");
+        datacenters[{DC}] = datacenter;
+    }}
+}}'''
+s2, n = re.subn(r'void ConnectionsManager::initDatacenters\(\) \{.*?\n\}\n', new_init+"\n", s, count=1, flags=re.S)
+assert n == 1, "initDatacenters not replaced"
+s = s2
+# home DC default already 2; assert
+assert "currentDatacenterId = 2;" in s
+# disable backend switch
+s2, n = re.subn(r'(void ConnectionsManager::switchBackend\(bool restart\) \{)',
+                r'\1\n    // TEST BUILD: backend switch disabled (single custom server).\n    return;', s, count=1)
+assert n == 1; s = s2
+# disable DNS backup config injection
+s2, n = re.subn(r'(void ConnectionsManager::applyDnsConfig\(NativeByteBuffer \*buffer, std::string phone, int32_t date\) \{)',
+                r'\1\n    // TEST BUILD: DNS backup config disabled so Telegram DCs cannot be injected.\n    if (buffer != nullptr) { buffer->reuse(); }\n    return;', s, count=1)
+assert n == 1; s = s2
+p.write_text(s); print("ConnectionsManager.cpp patched")
+
+# 2. Handshake.cpp: both keys + fingerprints
+p = root/"TMessagesProj/jni/tgnet/Handshake.cpp"
+s = p.read_text()
+pat = re.compile(r'serverPublicKeys\.emplace_back\("-----BEGIN RSA PUBLIC KEY-----\\n"(?:\s*"[A-Za-z0-9+/=]+\\n")+\s*"-----END RSA PUBLIC KEY-----"\);')
+# Lambda replacement: a plain string replacement would let re interpret
+# the literal \n escapes in the C++ key as real newlines and break the build.
+s2, n = pat.subn(lambda m: 'serverPublicKeys.emplace_back(\n'+cpp_key("                                                  ")+');', s)
+assert n == 2, f"Handshake keys replaced: {n}"
+s = s2
+for old in ("0xb25898df208d2603", "0xd09d1d85de64fd85"):
+    assert old in s; s = s.replace(old, FINGERPRINT)
+p.write_text(s); print("Handshake.cpp patched")
+
+# 3. ConnectionsManagerEngine.cpp: both engine keys
+p = root/"TMessagesProj/jni/tgnet/ConnectionsManagerEngine.cpp"
+s = p.read_text()
+for name in ("ENGINE_PRODUCTION_KEY", "ENGINE_TEST_KEY"):
+    pat = re.compile(r'(static const char \*const '+name+r' = )"-----BEGIN RSA PUBLIC KEY-----\\n"(?:\s*"[A-Za-z0-9+/=]+\\n")+\s*"-----END RSA PUBLIC KEY-----";')
+    s2, n = pat.subn(lambda m: m.group(1)+"\n"+cpp_key("                                                 ")+";", s, count=1)
+    assert n == 1, name
+    s = s2
+p.write_text(s); print("ConnectionsManagerEngine.cpp patched")
+
+# 4. gradle.properties: low memory / few workers
+p = root/"gradle.properties"; s = p.read_text()
+s = s.replace("org.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g",
+              "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8")
+s = s.replace("org.gradle.parallel=true", "org.gradle.parallel=true")
+if "org.gradle.workers.max" not in s:
+    s += "\norg.gradle.workers.max=4\nkotlin.incremental=false\n"
+p.write_text(s); print("gradle.properties patched")
+
+# 5. Standalone: arm64 only + own package id so it installs beside Telegram
+p = root/"TMessagesProj_AppStandalone/build.gradle"; s = p.read_text()
+assert 'abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"' in s
+s = s.replace('abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"', 'abiFilters "arm64-v8a"')
+assert s.count('applicationIdSuffix ".web"') == 2
+s = s.replace('applicationIdSuffix ".web"', 'applicationIdSuffix ""')
+p.write_text(s); print("standalone abiFilters + suffix patched")
+p = root/"gradle.properties"; s = p.read_text()
+assert "APP_PACKAGE=org.telegram.messenger" in s
+s = s.replace("APP_PACKAGE=org.telegram.messenger", "APP_PACKAGE=ir.hamgap.messenger")
+p.write_text(s); print("APP_PACKAGE patched to ir.hamgap.messenger")
+# App name: هم‌گپ
+for rel in ("TMessagesProj/src/main/res/values/strings.xml",):
+    p = root/rel; s = p.read_text()
+    s2, n = re.subn(r'(<string name="AppName">)[^<]*(</string>)', r'\g<1>هم‌گپ\g<2>', s, count=1)
+    assert n == 1, rel
+    p.write_text(s2); print(f"AppName patched in {rel}")
+
+# 5b. google-services.json: the google-services Gradle plugin fails the build
+# ("No matching client found for package name") unless a client entry matches
+# the new applicationId ir.hamgap.messenger. Clone the .web client entry.
+import json, copy
+for rel in ("TMessagesProj_AppStandalone/google-services.json",
+            "TMessagesProj/google-services.json"):
+    p = root/rel
+    if not p.exists():
+        continue
+    data = json.loads(p.read_text())
+    clients = data.get("client", [])
+    if any(c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "ir.hamgap.messenger" for c in clients):
+        continue
+    src_client = next(c for c in clients
+                      if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "org.telegram.messenger.web")
+    new_client = copy.deepcopy(src_client)
+    new_client["client_info"]["android_client_info"]["package_name"] = "ir.hamgap.messenger"
+    clients.append(new_client)
+    p.write_text(json.dumps(data, indent=2))
+    print(f"google-services client added for ir.hamgap.messenger in {rel}")
+
+# 5c. HamGap branding: the violet H logo mahdi chose (2026-12-20) replaces
+# Telegram's launcher icon everywhere (default + alternate icons, adaptive
+# foreground, round, standalone variants, notification/person icon and the
+# terms logo), and the intro/dialogs wordmark becomes the text «هم‌گپ».
+# Pre-rendered PNGs ship base64-packed in branding/hamgap-icons.json so CI
+# needs no image library.
+import base64 as _b64
+_icons = json.loads((pathlib.Path(__file__).resolve().parent
+                     / "branding" / "hamgap-icons.json").read_text())
+def _icon(key):
+    return _b64.b64decode(_icons[key])
+_densities = {"mdpi": (48, 108), "hdpi": (72, 162), "xhdpi": (96, 216),
+              "xxhdpi": (144, 324), "xxxhdpi": (192, 432)}
+_res = root / "TMessagesProj/src/main/res"
+_sa_res = root / "TMessagesProj_AppStandalone/src/main/res"
+_written = 0
+for _d, (_legacy, _fg) in _densities.items():
+    for _name in ("ic_launcher", "icon_2_launcher", "icon_3_launcher",
+                  "icon_4_launcher", "icon_5_launcher", "icon_6_launcher"):
+        (_res / f"mipmap-{_d}" / f"{_name}.png").write_bytes(_icon(f"legacy_{_legacy}"))
+        (_res / f"mipmap-{_d}" / f"{_name}_round.png").write_bytes(_icon(f"round_{_legacy}"))
+        _written += 2
+        _sa = _sa_res / f"mipmap-{_d}" / f"{_name}_sa.png"
+        if _sa.exists():
+            _sa.write_bytes(_icon(f"legacy_{_legacy}")); _written += 1
+    for _name in ("icon_foreground", "icon_foreground_round", "icon_foreground_sa"):
+        (_res / f"mipmap-{_d}" / f"{_name}.png").write_bytes(_icon(f"foreground_{_fg}"))
+        _written += 1
+    # notification / person / VoIP icon (was ic_launcher_dr.webp)
+    (_res / f"drawable-{_d}" / "ic_launcher_dr.webp").unlink(missing_ok=True)
+    (_res / f"drawable-{_d}" / "ic_launcher_dr.png").write_bytes(_icon(f"legacy_{_legacy}"))
+    _written += 1
+for _d, _size in (("mdpi", 68), ("hdpi", 102), ("xhdpi", 136), ("xxhdpi", 204)):
+    (_res / f"drawable-{_d}" / "logo_middle.webp").unlink(missing_ok=True)
+    (_res / f"drawable-{_d}" / "logo_middle.png").write_bytes(_icon(f"legacy_{_size}"))
+    _written += 1
+# Adaptive icons: HamGap foreground on a dark-purple background.
+for _base, _fg_name in ((_res, "icon_foreground"), (_sa_res, "icon_foreground_sa")):
+    for _xml in sorted((_base / "mipmap-anydpi-v26").glob("*launcher*.xml")):
+        _fg = "icon_foreground_round" if _xml.name.endswith("_round.xml") else _fg_name
+        _xml.write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '    <background android:drawable="@drawable/icon_background_sa" />\n'
+            f'    <foreground android:drawable="@mipmap/{_fg}" />\n'
+            '</adaptive-icon>\n')
+        _written += 1
+(_res / "drawable/icon_background_sa.xml").write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<shape xmlns:android="http://schemas.android.com/apk/res/android">\n'
+    '    <gradient android:type="linear" android:angle="90"\n'
+    '        android:startColor="#2A1F45" android:endColor="#171126" />\n'
+    '</shape>\n')
+# Themed (monochrome) icon: a simple H instead of the Telegram plane.
+(_res / "drawable/icon_plane.xml").write_text(
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+    '    android:width="108dp" android:height="108dp"\n'
+    '    android:viewportWidth="108" android:viewportHeight="108">\n'
+    '  <path android:fillColor="#FFFFFF" android:pathData="'
+    'M28,38 a8,8 0 0 1 16,0 v32 a8,8 0 0 1 -16,0 z '
+    'M64,38 a8,8 0 0 1 16,0 v32 a8,8 0 0 1 -16,0 z '
+    'M44,48 h20 v12 h-20 z"/>\n'
+    '</vector>\n')
+# Intro title: «هم‌گپ» text instead of the Telegram wordmark image.
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java"
+s = p.read_text()
+_old = """        logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo).mutate();
+        logoDrawable.setBounds(0, dp(8.666f), dp(115), dp(35));
+        SpannableStringBuilder ssb = new SpannableStringBuilder(LocaleController.getString(R.string.Page1Title));
+        ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        titles[0] = ssb;"""
+assert _old in s, "IntroActivity wordmark block not found"
+p.write_text(s.replace(_old, '        titles[0] = "هم‌گپ";'))
+# Dialogs title: AppName text («هم‌گپ») instead of the Telegram wordmark.
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java"
+s = p.read_text()
+_old = """                logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo_2).mutate();
+                logoDrawable.setBounds(0, dp(2), logoDrawable.getIntrinsicWidth(), dp(2) + logoDrawable.getIntrinsicHeight());
+                // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
+                // theme hook only recolors when the color differs from the last one applied
+                logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
+                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
+                ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                actionBar.setTitle(ssb, statusDrawable);"""
+assert _old in s, "DialogsActivity wordmark block not found"
+p.write_text(s.replace(_old,
+    "                actionBar.setTitle(getString(R.string.AppName), statusDrawable);"))
+# Intro screen: static HamGap logo instead of the native Telegram plane
+# animation (OpenGL TextureView), per mahdi's 2026-12-22 screenshot.
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java"
+s = p.read_text()
+assert "import android.widget.ImageView;" not in s
+s = s.replace("import android.widget.FrameLayout;",
+              "import android.widget.FrameLayout;\nimport android.widget.ImageView;", 1)
+# Remove the TextureView and its listener entirely: merely hiding it left
+# the native EGL intro thread starting/stopping on surface destroy, which
+# crashed the app on open (mahdi's phone, 2026-12-22, runs 13 and 14).
+s, _n = re.subn(
+    r"        TextureView textureView = new TextureView\(context\);\n"
+    r"        frameLayout2\.addView\(textureView, LayoutHelper\.createFrame\(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity\.CENTER\)\);\n"
+    r"        textureView\.setSurfaceTextureListener\(new TextureView\.SurfaceTextureListener\(\) \{.*?\n        \}\);\n",
+    """        ImageView hamgapLogoView = new ImageView(context);
+        hamgapLogoView.setImageResource(R.drawable.hamgap_logo);
+        hamgapLogoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        frameLayout2.addView(hamgapLogoView, LayoutHelper.createFrame(150, 150, Gravity.CENTER));
+""", s, count=1, flags=re.S)
+assert _n == 1, "IntroActivity textureView listener block not removed"
+p.write_text(s)
+(_res / "drawable-nodpi").mkdir(exist_ok=True)
+(_res / "drawable-nodpi" / "hamgap_logo.png").write_bytes(_icon("legacy_192"))
+print("Intro HamGap logo applied")
+
+# Persian by default: register fa as a built-in RTL language (values-fa
+# strings written below; the full official fa langpack is served by
+# Telegram's servers, which this client does not use, so core/intro/login
+# strings are bundled and the rest falls back to English until the own
+# server serves a full Persian langpack). First run of this build forces
+# fa once; a later language choice in settings is respected.
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java"
+s = p.read_text()
+_old = """        localeInfo = new LocaleInfo();
+        localeInfo.name = "Português (Brasil)";"""
+assert _old in s, "LocaleController language list anchor not found"
+s = s.replace(_old, """        localeInfo = new LocaleInfo();
+        localeInfo.name = "فارسی";
+        localeInfo.nameEnglish = "Persian";
+        localeInfo.shortName = localeInfo.pluralLangCode = "fa";
+        localeInfo.pathToFile = null;
+        localeInfo.builtIn = true;
+        localeInfo.isRtl = true;
+        languages.add(localeInfo);
+        languagesDict.put(localeInfo.shortName, localeInfo);
+
+""" + _old, 1)
+_old = """            SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+            String lang = preferences.getString("language", null);"""
+assert _old in s, "LocaleController default-language anchor not found"
+s = s.replace(_old, _old + """
+            if (!preferences.getBoolean("hamgap_persian_default", false)) {
+                preferences.edit().putBoolean("hamgap_persian_default", true).commit();
+                lang = "fa";
+            }""", 1)
+# Keep built-in fa from being overwritten by the remote/unofficial
+# language merge (a saved remote fa entry would set pathToFile="remote"
+# and send startup into the remote langpack reload path).
+_old = """            LocaleInfo existingLocale = getLanguageFromDict(locale.getKey());"""
+assert s.count(_old) == 2, "LocaleController merge anchors not found"
+s = s.replace(_old, """            if ("fa".equals(locale.shortName)) {
+                continue;
+            }
+""" + _old)
+p.write_text(s)
+# Splash screen: plain HamGap PNG instead of the Telegram plane vector.
+# (A custom splash vector is a fresh-install parse suspect on mahdi's
+# phone, 2026-12-23; the PNG logo drawable already ships for the intro.)
+for _rel in ("values-v31/styles.xml", "values-night/styles.xml"):
+    _p = _res / _rel
+    _s = _p.read_text()
+    assert "@drawable/tg_splash_320" in _s, f"splash icon anchor not found in {_rel}"
+    _p.write_text(_s.replace("@drawable/tg_splash_320", "@drawable/hamgap_logo"))
+print("HamGap splash applied")
+print("Persian default language applied")
+
+_fa = {
+    "AppName": "هم‌گپ", "AppNameBeta": "هم‌گپ",
+    "LanguageName": "فارسی", "LanguageNameInEnglish": "Persian",
+    "LanguageCode": "fa", "ContinueOnThisLanguage": "ادامه به فارسی",
+    "YourPhone": "شمارهٔ تلفن شما",
+    "StartText": "لطفاً کد کشور را تأیید کنید و شمارهٔ تلفن خود را وارد کنید.",
+    "Country": "کشور", "YourNumber": "شمارهٔ تلفن شما",
+    "PhoneNumber": "شمارهٔ تلفن", "ChooseCountry": "کشور را انتخاب کنید",
+    "WrongCountry": "کد کشور نامعتبر است",
+    "SyncContacts": "همگام‌سازی مخاطبان",
+    "ConfirmCorrectNumber": "آیا این شماره درست است؟",
+    "WrongNumberFormat": "قالب شماره اشتباه است",
+    "EditNumber": "ویرایش شماره",
+    "YourCode": "تأیید شمارهٔ تلفن",
+    "SentSmsCode": "یک پیامک حاوی کد فعال‌سازی به شمارهٔ **%1$s** ارسال کردیم.",
+    "SentSmsCodeTitle": "کد را وارد کنید",
+    "Code": "کد", "WrongNumber": "شماره اشتباه است؟",
+    "WrongCode": "کد را اشتباه وارد کردید. لطفاً دوباره تلاش کنید.",
+    "DidNotGetTheCode": "کد را دریافت نکردید؟",
+    "DidNotGetTheCodeSms": "ارسال کد با پیامک",
+    "SmsText": "ارسال پیامک تا %1$d:%2$02d دیگر",
+    "SendingSms": "در حال ارسال پیامک...",
+    "RequestSmsButton": "دریافت کد با پیامک",
+    "YourName": "نام شما",
+    "RegisterText2": "نام خود را وارد کنید و یک عکس پروفایل اضافه کنید.",
+    "FirstName": "نام (الزامی)", "FirstNameSmall": "نام",
+    "LastName": "نام خانوادگی (اختیاری)", "LastNameSmall": "نام خانوادگی",
+    "Settings": "تنظیمات", "Contacts": "مخاطبان", "Calls": "تماس‌ها",
+    "Chats": "گفتگوها", "Search": "جستجو",
+    "NewGroup": "گروه جدید", "NewChannel": "کانال جدید",
+    "SavedMessages": "پیام‌های ذخیره‌شده",
+    "InviteFriends": "دعوت از دوستان",
+    "Done": "انجام شد", "Cancel": "لغو", "OK": "تأیید",
+    "Continue": "ادامه", "Back": "بازگشت", "Next": "بعدی",
+    "Page1Title": "هم‌گپ", "Page2Title": "سریع", "Page3Title": "رایگان",
+    "Page4Title": "امن", "Page5Title": "قدرتمند", "Page6Title": "ابری",
+    "Page1Message": "**سریع‌ترین** پیام‌رسان جهان.\\n**رایگان** و **امن** است.",
+    "Page2Message": "**هم‌گپ** پیام‌ها را سریع‌تر از\\nهر برنامهٔ دیگری می‌رساند.",
+    "Page3Message": "**هم‌گپ** فضای ابری نامحدود و رایگان برای گفتگوها و رسانه‌ها دارد.",
+    "Page4Message": "**هم‌گپ** پیام‌های شما را\\nاز حملهٔ هکرها حفظ می‌کند.",
+    "Page5Message": "**هم‌گپ** برای حجم رسانه‌ها و گفتگوهای شما محدودیتی ندارد.",
+    "Page6Message": "**هم‌گپ** به شما اجازه می‌دهد از چند دستگاه به پیام‌هایتان دسترسی داشته باشید.",
+    "StartMessaging": "شروع گفتگو",
+}
+import xml.sax.saxutils as _xml
+_fa_dir = _res / "values-fa"
+_fa_dir.mkdir(exist_ok=True)
+_lines = ['<?xml version="1.0" encoding="utf-8"?>', '<resources>']
+_lines += [f'    <string name="{k}">{_xml.escape(v)}</string>' for k, v in _fa.items()]
+_lines.append('</resources>')
+(_fa_dir / "strings.xml").write_text(chr(10).join(_lines) + chr(10))
+print(f"values-fa strings written ({len(_fa)})")
+
+# Country list: only Iran (+98) and Anonymous Numbers (+888), per mahdi's
+# 2026-12-22 request; Iran preselected on the login screen.
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/CountrySelectActivity.java"
+s = p.read_text()
+_old = """                for (int i = 0; i < exisitingCountries.size(); i++) {
+                    Country c = exisitingCountries.get(i);"""
+assert _old in s, "CountrySelectActivity existing-list anchor not found"
+s = s.replace(_old, _old + """
+                    if (!"98".equals(c.code) && !"888".equals(c.code)) {
+                        continue;
+                    }""", 1)
+_old = """                        if (c.shortname.equals("FT") && disableAnonymousNumbers) {
+                            continue;
+                        }"""
+assert _old in s, "CountrySelectActivity file-list anchor not found"
+s = s.replace(_old, _old + """
+                        if (!"98".equals(c.code) && !"888".equals(c.code)) {
+                            continue;
+                        }""", 1)
+p.write_text(s)
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java"
+s = p.read_text()
+_old = "                    countriesArray.add(0, countryWithCode);"
+assert _old in s, "LoginActivity countries.txt anchor not found"
+s = s.replace(_old, """                    if ("98".equals(countryWithCode.code) || "888".equals(countryWithCode.code)) {
+                        countriesArray.add(0, countryWithCode);
+                    }""", 1)
+_old = "                                    countriesArray.add(countryWithCode);"
+assert _old in s, "LoginActivity server countries anchor not found"
+s = s.replace(_old, """                                    if ("98".equals(countryWithCode.code) || "888".equals(countryWithCode.code)) {
+                                        countriesArray.add(countryWithCode);
+                                    }""", 1)
+_old = """            if (country != null) {
+                setCountry(languageMap, country.toUpperCase());
+            } else {
+                TLRPC.TL_help_getNearestDc req = new TLRPC.TL_help_getNearestDc();
+                getAccountInstance().getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                    if (response == null) {
+                        return;
+                    }
+                    TLRPC.TL_nearestDc res = (TLRPC.TL_nearestDc) response;
+                    if (codeField.length() == 0) {
+                        setCountry(languageMap, res.country.toUpperCase());
+                    }
+                }), ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagFailOnServerErrors);
+            }"""
+assert _old in s, "LoginActivity nearest-dc anchor not found"
+s = s.replace(_old, """            if (codeField.length() == 0) {
+                // HamGap: Iran (+98) preselected by default.
+                codeField.setText("98");
+            }""", 1)
+p.write_text(s)
+print("Country list limited to +98 and +888, Iran preselected")
+
+# Bump versionCode so this build updates the installed run-9 build in place.
+p = root / "gradle.properties"; s = p.read_text()
+assert "APP_VERSION_CODE=7421" in s
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7428"))
+print(f"HamGap logo applied ({_written} icon files), versionCode 7428")
+
+# 6. local.properties: only point at an SDK that actually exists on this machine.
+# On GitHub Actions the runner sets ANDROID_HOME; a stale sdk.dir from another
+# machine makes Gradle fail with "SDK location not found".
+sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+if sdk and pathlib.Path(sdk).is_dir():
+    (root/"local.properties").write_text(f"sdk.dir={sdk}\n")
+    print(f"local.properties written for {sdk}")
+else:
+    (root/"local.properties").unlink(missing_ok=True)
+    print("no local Android SDK found; leaving local.properties unset")
