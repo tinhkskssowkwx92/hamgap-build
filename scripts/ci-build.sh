@@ -98,6 +98,8 @@ stage_smoke() {
   # it, and dump logcat so a crash on open is diagnosable from the issue.
   # Non-fatal: a smoke failure must not block publishing the APK.
   local sdk="$ANDROID_HOME"
+  sudo chmod 666 /dev/kvm 2>/dev/null || true
+  ls -l /dev/kvm 2>/dev/null || echo "no kvm device"
   rm -rf Telegram/TMessagesProj/build Telegram/TMessagesProj_AppStandalone/build \
     Telegram/.gradle ~/.gradle/caches || true
   df -h | head -3
@@ -167,6 +169,8 @@ else
   timeout --signal=TERM --kill-after=30s "${SMOKE_BUDGET}s" bash -c stage_smoke > smoke.log 2>&1 || true
 fi
 cat smoke.log >> collect.log || true
+echo "=== emulator.log tail ===" >> collect.log
+tail -n 60 emulator.log >> collect.log 2>/dev/null || true
 pkill -f 'emulator.*-avd hamgap' 2>/dev/null || true
 timeout 15s "$ANDROID_HOME/platform-tools/adb" kill-server 2>/dev/null || true
 echo "SMOKE_DONE"

@@ -78,7 +78,7 @@ p.write_text(s); print("gradle.properties patched")
 # 5. Standalone: arm64 only + own package id so it installs beside Telegram
 p = root/"TMessagesProj_AppStandalone/build.gradle"; s = p.read_text()
 assert 'abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"' in s
-s = s.replace('abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"', 'abiFilters "arm64-v8a"')
+s = s.replace('abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"', 'abiFilters "arm64-v8a", "x86_64"')
 assert s.count('applicationIdSuffix ".web"') == 2
 s = s.replace('applicationIdSuffix ".web"', 'applicationIdSuffix ""')
 p.write_text(s); print("standalone abiFilters + suffix patched")
