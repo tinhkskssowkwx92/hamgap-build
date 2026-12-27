@@ -106,8 +106,16 @@ stage_smoke() {
   yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
   "$sdk/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" \
     "system-images;android-34;google_apis;x86_64" || return 0
+  export ANDROID_AVD_HOME="$HOME/.android/avd"
+  mkdir -p "$ANDROID_AVD_HOME"
   echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -n hamgap \
-    -k "system-images;android-34;google_apis;x86_64" --force || return 0
+    -k "system-images;android-34;google_apis;x86_64" -d pixel_6 --force || true
+  "$sdk/cmdline-tools/latest/bin/avdmanager" list avd || true
+  ls -la "$ANDROID_AVD_HOME" || true
+  if [ ! -f "$ANDROID_AVD_HOME/hamgap.ini" ]; then
+    echo "SMOKE_STATUS: SKIPPED_AVD_NOT_CREATED"
+    return 0
+  fi
   # Detach the emulator's stdout/stderr from this script's output: a
   # background child inheriting the pipe keeps it open after the smoke
   # stage ends or is timed out, so the job hangs until the workflow
