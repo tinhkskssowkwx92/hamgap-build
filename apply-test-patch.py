@@ -186,7 +186,10 @@ _old = """        logoDrawable = context.getResources().getDrawable(R.drawable.t
         ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         titles[0] = ssb;"""
 assert _old in s, "IntroActivity wordmark block not found"
-p.write_text(s.replace(_old, '        titles[0] = "هم‌گپ";'))
+# Keep logoDrawable assigned: updateColors() dereferences it at the end of
+# createView, so removing the assignment caused the startup NPE (crash log
+# 2026-12-27, IntroActivity.updateColors via createView).
+p.write_text(s.replace(_old, '        logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo).mutate();\n        titles[0] = "هم‌گپ";'))
 # Dialogs title: AppName text («هم‌گپ») instead of the Telegram wordmark.
 p = root / "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java"
 s = p.read_text()
