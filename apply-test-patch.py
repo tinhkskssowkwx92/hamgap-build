@@ -78,7 +78,10 @@ p.write_text(s); print("gradle.properties patched")
 # 5. Standalone: arm64 only + own package id so it installs beside Telegram
 p = root/"TMessagesProj_AppStandalone/build.gradle"; s = p.read_text()
 assert 'abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"' in s
-s = s.replace('abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"', 'abiFilters "arm64-v8a", "x86_64"')
+# Phone build: arm64-v8a only. The arm64+x86_64 diagnostic APK would not
+# install on mahdi's Galaxy A25 (2026-12-27), while the arm64-only public
+# build installed; crash fix already proven on emulator, so smoke is moot.
+s = s.replace('abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"', 'abiFilters "arm64-v8a"')
 assert s.count('applicationIdSuffix ".web"') == 2
 s = s.replace('applicationIdSuffix ".web"', 'applicationIdSuffix ""')
 p.write_text(s); print("standalone abiFilters + suffix patched")
@@ -390,8 +393,8 @@ print("Country list limited to +98 and +888, Iran preselected")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7428"))
-print(f"HamGap logo applied ({_written} icon files), versionCode 7428")
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7430"))
+print(f"HamGap logo applied ({_written} icon files), versionCode 7430")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
 # On GitHub Actions the runner sets ANDROID_HOME; a stale sdk.dir from another
