@@ -393,8 +393,8 @@ print("Country list limited to +98 and +888, Iran preselected")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7430"))
-print(f"HamGap logo applied ({_written} icon files), versionCode 7430")
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7428"))
+print(f"HamGap logo applied ({_written} icon files), versionCode 7428")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
 # On GitHub Actions the runner sets ANDROID_HOME; a stale sdk.dir from another
