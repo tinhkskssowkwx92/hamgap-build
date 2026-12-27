@@ -53,7 +53,7 @@ stage_collect() {
     --ks-key-alias hamgap \
     --ks-pass pass:hamgap-signing-2026 \
     --key-pass pass:hamgap-signing-2026 \
-    --v1-signing-enabled true \
+    --v1-signing-enabled false \
     --v2-signing-enabled true \
     --v3-signing-enabled true \
     --out telegram-test.apk telegram-aligned.apk
