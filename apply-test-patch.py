@@ -390,6 +390,22 @@ s = s.replace(_old, """            if (codeField.length() == 0) {
 p.write_text(s)
 print("Country list limited to +98 and +888, Iran preselected")
 
+# 2026-12-28, mahdi: +888 label in Persian, and no Help button on the
+# invalid-number dialog.
+p = root / "TMessagesProj/src/main/assets/countries.txt"
+s = p.read_text()
+assert "888;FT;Anonymous Numbers;" in s, "countries.txt 888 anchor not found"
+p.write_text(s.replace("888;FT;Anonymous Numbers;", "888;FT;شماره‌های ناشناس;", 1))
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java"
+s = p.read_text()
+import re as _re
+s2, _n = _re.subn(
+    r'        builder\.setNeutralButton\(getString\("BotHelp".*?\n        \}\);\n',
+    "", s, count=1, flags=_re.S)
+assert _n == 1, "BotHelp neutral button not found"
+p.write_text(s2)
+print("888 label Persian, Help button removed")
+
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
