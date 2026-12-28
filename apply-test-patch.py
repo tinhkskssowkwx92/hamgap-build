@@ -406,6 +406,19 @@ assert _n == 1, "BotHelp neutral button not found"
 p.write_text(s2)
 print("888 label Persian, Help button removed")
 
+# 2026-12-28, mahdi: tapping the country-code part must do nothing, so
+# nobody can type an arbitrary country code; code changes only via the
+# country list (+98 / +888).
+_old = "            codeField.setContentDescription(getString(R.string.LoginAccessibilityCountryCode));"
+assert _old in s2, "codeField content-description anchor not found"
+s2 = s2.replace(_old, _old + """
+            codeField.setFocusable(false);
+            codeField.setFocusableInTouchMode(false);
+            codeField.setClickable(false);
+            codeField.setLongClickable(false);""", 1)
+p.write_text(s2)
+print("Country code field locked")
+
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
