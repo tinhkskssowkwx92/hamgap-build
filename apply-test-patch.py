@@ -435,3 +435,5 @@ if sdk and pathlib.Path(sdk).is_dir():
 else:
     (root/"local.properties").unlink(missing_ok=True)
     print("no local Android SDK found; leaving local.properties unset")
+
+# rebuild 2026-12-29: run10 fresh install failed on A25, same config
