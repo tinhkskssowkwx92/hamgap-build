@@ -465,3 +465,13 @@ s = s.replace(_old, _old + """
         }""", 1)
 p.write_text(s)
 print("Proxy button removed from login")
+
+# 2026-12-29: selected-country field also forced «ناشناس»/«ایران»
+# (server langpack showed Fragment for +888 on his phone).
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java"
+s = p.read_text()
+_old = "            sb.append(country.name);"
+assert _old in s, "selected country name anchor not found"
+s = s.replace(_old, '            sb.append("FT".equals(country.shortname) ? "ناشناس" : "IR".equals(country.shortname) ? "ایران" : country.name);', 1)
+p.write_text(s)
+print("Selected country name forced")
