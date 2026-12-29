@@ -444,6 +444,6 @@ p = root / "TMessagesProj/src/main/java/org/telegram/ui/CountrySelectActivity.ja
 s = p.read_text()
 _old = "        sb.append(c.name);"
 assert _old in s, "country name display anchor not found"
-s = s.replace(_old, '        sb.append("FT".equals(c.shortname) ? "ناشناس" : c.name);', 1)
+s = s.replace(_old, '        sb.append("FT".equals(c.shortname) ? "ناشناس" : "IR".equals(c.shortname) ? "ایران" : c.name);', 1)
 p.write_text(s)
 print("888 display name forced to ناشناس")
