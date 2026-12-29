@@ -449,3 +449,19 @@ p.write_text(s)
 print("888 display name forced to ناشناس")
 
 # rebuild 2026-12-29 evening: superseded build overwrote latest release
+
+# 2026-12-29, mahdi: no proxy shield on login screen at all.
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java"
+s = p.read_text()
+_old = "    private void updateProxyButton(boolean animated, boolean force) {"
+assert _old in s, "updateProxyButton anchor not found"
+s = s.replace(_old, _old + """
+        if (proxyButtonView != null) {
+            proxyButtonView.setVisibility(View.GONE);
+            proxyButtonView.setOnClickListener(null);
+        }
+        if (true) {
+            return;
+        }""", 1)
+p.write_text(s)
+print("Proxy button removed from login")
