@@ -422,8 +422,8 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7435"))
-print(f"HamGap logo applied ({_written} icon files), versionCode 7435")
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7436"))
+print(f"HamGap logo applied ({_written} icon files), versionCode 7436")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
 # On GitHub Actions the runner sets ANDROID_HOME; a stale sdk.dir from another
@@ -437,3 +437,13 @@ else:
     print("no local Android SDK found; leaving local.properties unset")
 
 # rebuild 2026-12-29: run10 fresh install failed on A25, same config
+
+# 2026-12-29, mahdi: +888 row must read «ناشناس». The countries.txt label
+# was overridden by localized/server country names, so force it at display.
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/CountrySelectActivity.java"
+s = p.read_text()
+_old = "        sb.append(c.name);"
+assert _old in s, "country name display anchor not found"
+s = s.replace(_old, '        sb.append("FT".equals(c.shortname) ? "ناشناس" : c.name);', 1)
+p.write_text(s)
+print("888 display name forced to ناشناس")
