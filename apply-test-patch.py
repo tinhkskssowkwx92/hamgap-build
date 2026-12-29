@@ -475,3 +475,27 @@ assert _old in s, "selected country name anchor not found"
 s = s.replace(_old, '            sb.append("FT".equals(country.shortname) ? "ناشناس" : "IR".equals(country.shortname) ? "ایران" : country.name);', 1)
 p.write_text(s)
 print("Selected country name forced")
+
+# 2026-12-29, mahdi: never show Telegram/OwpenGram names; permission
+# text in Persian with «هم‌گپ» (server langpack overrides bundled fa).
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java"
+s = p.read_text()
+_old = """    public static String getString(String key, @StringRes int res) {
+        return getInstance().getStringInternal(key, res);
+    }"""
+assert _old in s, "LocaleController.getString anchor not found"
+s = s.replace(_old, """    public static String getString(String key, @StringRes int res) {
+        if ("AllowReadCallLog".equals(key)) {
+            return "لطفاً اجازه دهید هم‌گپ سابقهٔ تماس‌ها را بخواند تا کد را به‌صورت خودکار برای شما وارد کنیم.";
+        }
+        if ("AllowReadCallAndLog".equals(key)) {
+            return "لطفاً اجازه دهید هم‌گپ تماس‌ها را دریافت کند و سابقهٔ تماس‌ها را بخواند تا کد را به‌صورت خودکار برای شما وارد کنیم.";
+        }
+        String value = getInstance().getStringInternal(key, res);
+        if (value != null) {
+            value = value.replace("OwpenGram", "هم‌گپ").replace("Telegram", "هم‌گپ");
+        }
+        return value;
+    }""", 1)
+p.write_text(s)
+print("Brand names forced to هم‌گپ, permission text Persian")
