@@ -422,7 +422,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7440"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7441"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -529,3 +529,15 @@ s = s.replace(_old, _old + """
             }""", 1)
 p.write_text(s)
 print("Display-layer brand/country forcing applied")
+
+# 2026-12-30: third permission key AllowReadCall also Persian.
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java"
+s = p.read_text()
+_old = '        if ("AllowReadCallLog".equals(key)) {'
+assert s.count(_old) == 2
+s = s.replace(_old, '''        if ("AllowReadCall".equals(key)) {
+            return "لطفاً اجازه دهید هم‌گپ تماس‌ها را دریافت کند تا کد را به‌صورت خودکار برای شما وارد کنیم.";
+        }
+''' + _old)
+p.write_text(s)
+print("AllowReadCall Persian")
