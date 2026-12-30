@@ -422,7 +422,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7439"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7440"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -499,3 +499,33 @@ s = s.replace(_old, """    public static String getString(String key, @StringRes
     }""", 1)
 p.write_text(s)
 print("Brand names forced to هم‌گپ, permission text Persian")
+
+# 2026-12-30: force at display layer too (mahdi still saw OwpenGram /
+# Anonymous Numbers / Iran on phone).
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java"
+s = p.read_text()
+_old = """    private String getStringInternal(String key, String fallback, int res) {
+        final String value = getStringV2(key, res, fallback);"""
+assert _old in s, "getStringInternal anchor not found"
+s = s.replace(_old, """    private String getStringInternal(String key, String fallback, int res) {
+        if ("AllowReadCallLog".equals(key)) {
+            return "لطفاً اجازه دهید هم‌گپ سابقهٔ تماس‌ها را بخواند تا کد را به‌صورت خودکار برای شما وارد کنیم.";
+        }
+        if ("AllowReadCallAndLog".equals(key)) {
+            return "لطفاً اجازه دهید هم‌گپ تماس‌ها را دریافت کند و سابقهٔ تماس‌ها را بخواند تا کد را به‌صورت خودکار برای شما وارد کنیم.";
+        }
+        String value = getStringV2(key, res, fallback);
+        if (value != null) {
+            value = value.replace("OwpenGram", "هم‌گپ").replace("Telegram", "هم‌گپ");
+        }""", 1)
+p.write_text(s)
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java"
+s = p.read_text()
+_old = "        private void setCountryButtonText(CharSequence cs) {"
+assert _old in s, "setCountryButtonText anchor not found"
+s = s.replace(_old, _old + """
+            if (cs != null) {
+                cs = cs.toString().replace("Anonymous Numbers", "ناشناس").replace("Fragment", "ناشناس").replace("Iran", "ایران");
+            }""", 1)
+p.write_text(s)
+print("Display-layer brand/country forcing applied")
