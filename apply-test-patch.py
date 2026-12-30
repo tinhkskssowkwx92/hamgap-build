@@ -422,7 +422,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7443"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7444"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -574,3 +574,31 @@ assert "ThemeColors.TELEGRAM_COLOR" in s
 s = s.replace("paint.setColor(ThemeColors.TELEGRAM_COLOR);", "paint.setColor(0xFFD946EF);")
 p.write_text(s)
 print("Accent colors violet-magenta")
+
+# 2026-12-30: Yes/Edit Persian + global accent violet (mahdi screenshots).
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java"
+s = p.read_text()
+_old = '        if ("AllowFillNumber".equals(key)) {'
+assert s.count(_old) == 2
+s = s.replace(_old, '''        if ("Yes".equals(key)) {
+            return "بله";
+        }
+        if ("Edit".equals(key)) {
+            return "ویرایش";
+        }
+        if ("AllowFillNumber".equals(key)) {''')
+p.write_text(s)
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ThemeColors.java"
+s = p.read_text()
+assert "0xFF229AF0" in s and "0xFF298ACF" in s
+s = s.replace("0xFF229AF0", "0xFF9333EA").replace("0xFF298ACF", "0xFFA855F7")
+p.write_text(s)
+import re as _re
+for _f in (root / "TMessagesProj/src/main/assets").glob("*.attheme"):
+    _s = _f.read_text()
+    for _k in ("featuredStickers_addButton", "featuredStickers_addButton2", "dialogFloatingButton",
+               "windowBackgroundWhiteInputFieldActivated", "dialogInputFieldActivated", "dialogButton",
+               "chats_actionBackground", "telegram_color", "telegram_color_text"):
+        _s = _re.sub(rf"(?m)^{_k}=-?\d+$", f"{_k}=-7130134", _s)
+    _f.write_text(_s)
+print("Yes/Edit Persian + violet accent")
