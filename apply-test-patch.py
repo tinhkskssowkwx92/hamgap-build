@@ -422,7 +422,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7444"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7445"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -602,3 +602,19 @@ for _f in (root / "TMessagesProj/src/main/assets").glob("*.attheme"):
         _s = _re.sub(rf"(?m)^{_k}=-?\d+$", f"{_k}=-7130134", _s)
     _f.write_text(_s)
 print("Yes/Edit Persian + violet accent")
+
+# 2026-12-30: pressed state violet too (mahdi: button turns blue on tap).
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java"
+s = p.read_text()
+s = s.replace("Theme.createSimpleSelectorRoundRectDrawable(dp(24), Color.TRANSPARENT, Theme.getColor(Theme.key_featuredStickers_addButtonPressed))",
+              "Theme.createSimpleSelectorRoundRectDrawable(dp(24), Color.TRANSPARENT, 0xFF6D28D9)")
+s = s.replace("Theme.setSelectorDrawableColor(startMessagingButton.getBackground(), Theme.getColor(Theme.key_featuredStickers_addButtonPressed), true);",
+              "Theme.setSelectorDrawableColor(startMessagingButton.getBackground(), 0xFF6D28D9, true);")
+p.write_text(s)
+import re as _re2
+for _f in (root / "TMessagesProj/src/main/assets").glob("*.attheme"):
+    _s = _f.read_text()
+    for _k in ("featuredStickers_addButtonPressed", "chats_actionPressedBackground", "dialogFloatingButtonPressed"):
+        _s = _re2.sub(rf"(?m)^{_k}=-?\d+$", f"{_k}=-9697255", _s)
+    _f.write_text(_s)
+print("Pressed violet")
