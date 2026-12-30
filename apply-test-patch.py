@@ -422,7 +422,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7442"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7443"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -553,3 +553,24 @@ s = s.replace(_old, '''        if ("AllowFillNumber".equals(key)) {
 ''' + _old)
 p.write_text(s)
 print("AllowFillNumber Persian")
+
+# 2026-12-30: accent colors match violet-magenta logo (mahdi).
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java"
+s = p.read_text()
+s = s.replace("startMessagingButtonBackground.setColors(new int[]{getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_featuredStickers_addButton2)});",
+              "startMessagingButtonBackground.setColors(new int[]{0xFF7C3AED, 0xFFD946EF});")
+s = s.replace("final int buttonColor1 = getThemedColor(Theme.key_featuredStickers_addButton);",
+              "final int buttonColor1 = 0xFF7C3AED;")
+s = s.replace("final int buttonColor2 = getThemedColor(Theme.key_featuredStickers_addButton2);",
+              "final int buttonColor2 = 0xFFD946EF;")
+s = s.replace("darkThemeDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_featuredStickers_addButton), PorterDuff.Mode.SRC_IN));",
+              "darkThemeDrawable.setColorFilter(new PorterDuffColorFilter(0xFFA855F7, PorterDuff.Mode.SRC_IN));")
+s = s.replace("final int darkThemeColor = Theme.getColor(Theme.key_featuredStickers_addButton);",
+              "final int darkThemeColor = 0xFFA855F7;")
+p.write_text(s)
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/Components/BottomPagesView.java"
+s = p.read_text()
+assert "ThemeColors.TELEGRAM_COLOR" in s
+s = s.replace("paint.setColor(ThemeColors.TELEGRAM_COLOR);", "paint.setColor(0xFFD946EF);")
+p.write_text(s)
+print("Accent colors violet-magenta")
