@@ -1,6 +1,6 @@
 import pathlib, re, sys, os
 root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("TELEGRAM_SRC", "Telegram")).resolve()
-HOST, PORT, DC = "194.32.214.17", 2398, 2  # mahdi's own WebDade Iran server (2026-12-31)
+HOST, PORT, DC = "194.32.214.17", 443, 2  # mahdi's own WebDade Iran server; 443 primary (ISP port filtering on 2398, 2026-12-31), fallbacks 80/5222/8443/2398 redirected server-side
 KEY_LINES = [
  "MIIBCgKCAQEAyBJh1K4L7RqLPeASPQPTRL06wbhlDA4ECmMxaH8G159v2FuP/bb5",
  "60bhQstvMd/HDjwlMJBjLp4/sDftXbpS0KTrf/UuWqG1e3ebWMrslnPX4D7T3glf",
@@ -37,14 +37,24 @@ new_init = f'''void ConnectionsManager::initDatacenters() {{
     if (existing == datacenters.end()) {{
         Datacenter *datacenter = new Datacenter(instanceNum, {DC});
         datacenter->addAddressAndPort("{HOST}", {PORT}, 0, "");
+        datacenter->addAddressAndPort("{HOST}", 80, 0, "");
+        datacenter->addAddressAndPort("{HOST}", 5222, 0, "");
+        datacenter->addAddressAndPort("{HOST}", 8443, 0, "");
+        datacenter->addAddressAndPort("{HOST}", 2398, 0, "");
         datacenters[{DC}] = datacenter;
     }} else {{
         Datacenter *datacenter = existing->second;
         TcpAddress *current = datacenter->getCurrentAddress(0);
         if (current == nullptr || current->address != "{HOST}" || current->port != {PORT}) {{
-            datacenter->clearAuthKey(HandshakeTypeAll);
+            if (current == nullptr || current->address != "{HOST}") {{
+                datacenter->clearAuthKey(HandshakeTypeAll);
+            }}
             std::vector<TcpAddress> addresses;
             addresses.emplace_back("{HOST}", {PORT}, 0, "");
+            addresses.emplace_back("{HOST}", 80, 0, "");
+            addresses.emplace_back("{HOST}", 5222, 0, "");
+            addresses.emplace_back("{HOST}", 8443, 0, "");
+            addresses.emplace_back("{HOST}", 2398, 0, "");
             datacenter->replaceAddresses(addresses, 0);
             datacenter->replaceAddresses(addresses, TcpAddressFlagTemp);
             std::vector<TcpAddress> empty;
@@ -452,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7450"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7451"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
