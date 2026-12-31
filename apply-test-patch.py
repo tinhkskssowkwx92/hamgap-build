@@ -452,7 +452,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7448"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7449"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -673,3 +673,31 @@ assert 'confirmMessageView.setText(getString(R.string.ConfirmCorrectNumber));' i
 s = s.replace('confirmMessageView.setText(getString(R.string.ConfirmCorrectNumber));', 'confirmMessageView.setText("آیا این شماره درست است؟");', 1)
 p.write_text(s)
 print("Confirm popup buttons Persian")
+
+# 2026-12-31: code-sent text said OwpenGram. It goes through
+# formatString/formatSpannable (getStringV2 directly), bypassing the
+# getString brand forcing; server fa langpack carries ⟦name⟧/OwpenGram.
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java"
+s = p.read_text()
+_old = """    private static String formatString(String key, String fallback, int res, Object... args) {
+        try {
+            final String value = getInstance().getStringV2(key, res, fallback);"""
+assert _old in s, "formatString anchor not found"
+s = s.replace(_old, """    private static String formatString(String key, String fallback, int res, Object... args) {
+        try {
+            String value = getInstance().getStringV2(key, res, fallback);
+            if (value != null) {
+                value = value.replace("OwpenGram", "هم‌گپ").replace("Telegram", "هم‌گپ").replace("⟦name⟧", "هم‌گپ");
+            }""", 1)
+_old = """    private static CharSequence formatSpannable(String key, String fallback, int res, Object... args) {
+        try {
+            final String value = getInstance().getStringV2(key, res, fallback);"""
+assert _old in s, "formatSpannable anchor not found"
+s = s.replace(_old, """    private static CharSequence formatSpannable(String key, String fallback, int res, Object... args) {
+        try {
+            String value = getInstance().getStringV2(key, res, fallback);
+            if (value != null) {
+                value = value.replace("OwpenGram", "هم‌گپ").replace("Telegram", "هم‌گپ").replace("⟦name⟧", "هم‌گپ");
+            }""", 1)
+p.write_text(s)
+print("formatString brand forcing applied")
