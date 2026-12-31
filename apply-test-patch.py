@@ -1,15 +1,15 @@
 import pathlib, re, sys, os
 root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("TELEGRAM_SRC", "Telegram")).resolve()
-HOST, PORT, DC = "57.128.193.50", 2398, 2  # web.owpengram.org public test server
+HOST, PORT, DC = "194.32.214.17", 2398, 2  # mahdi's own WebDade Iran server (2026-12-31)
 KEY_LINES = [
- "MIIBCgKCAQEAxUi0fsjiop7kTI+c+ATHwIs+XPcircj9WL/tNASH45/phiIvxhPU",
- "z4T6OgUfDVpQEC8SWCuq77aZAhnpZ0rfQ+h6vEv7X970wIAPT/hbyzekyWEFmH5Q",
- "RxSPrOMKF/V0wuTOVJcoHZW5r5cK7xsVe/otdYdOgt67kITS7pqoO1BlstRuOEHL",
- "jhaJ/40dXocrWpDQlJP2TZFwk5JF1Pbx/2mLr/asQapc/qbQP82b+iDLW8QIBT0f",
- "+xi4Js4k7Qo9kZSuUHUCDzmJt6Z0USBxxp/tSZRVjWRaT9ORDrdyfb/mKFSt9BtC",
- "B5VRJ1e0q7P/9/w21T0p9uV3eNXhnPnLFQIDAQAB",
+ "MIIBCgKCAQEAyBJh1K4L7RqLPeASPQPTRL06wbhlDA4ECmMxaH8G159v2FuP/bb5",
+ "60bhQstvMd/HDjwlMJBjLp4/sDftXbpS0KTrf/UuWqG1e3ebWMrslnPX4D7T3glf",
+ "WSpzECXtuyfH3VA54jyHY/MySNfgdhOkzi/Gc3C22XDj5smt5cVdeEd58GJuXscZ",
+ "k5FgXVuCrYycP93Wj8z1qd/HPRmrseMzch6/9xpLYN7o+7IcBFdsuGabVnGGSPUV",
+ "9WH/ylbpqJ6DCTspjofQdmqSivynPePJYOs1rBAURAN7qeiryxGyicAMESne55iS",
+ "N8idWVQCvdziv8IIqkqEuz+jVkDOKdDViQIDAQAB",
 ]
-FINGERPRINT = "0xdff66c3cbd5ceeca"
+FINGERPRINT = "0x28efbb84cadc5375"
 
 def cpp_key(indent):
     lines = [f'{indent}"-----BEGIN RSA PUBLIC KEY-----\\n"']
@@ -422,7 +422,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7446"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7447"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
