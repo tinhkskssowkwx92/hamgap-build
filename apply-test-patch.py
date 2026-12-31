@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7451"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7452"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -774,3 +774,16 @@ s = s.replace(_old, """            if (lang == null || "fa".equals(lang)) {
             }""", 1)
 p.write_text(s)
 print("Persian persistence fixed")
+
+# 2026-12-31, mahdi: tapping «در حال اتصال...» title must do nothing
+# (it opened proxy settings). Remove the title-overlay click action
+# in LaunchActivity that presented ProxyListActivity while connecting.
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java"
+s = p.read_text()
+_old = """        if (currentConnectionState == ConnectionsManager.ConnectionStateConnecting || currentConnectionState == ConnectionsManager.ConnectionStateConnectingToProxy) {
+            action = () -> {"""
+assert _old in s, "connecting title action anchor not found"
+s = s.replace(_old, """        if (false) {
+            action = () -> {""", 1)
+p.write_text(s)
+print("Connecting title tap disabled")
