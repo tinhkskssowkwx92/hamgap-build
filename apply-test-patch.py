@@ -452,7 +452,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7449"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7450"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -701,3 +701,66 @@ s = s.replace(_old, """    private static CharSequence formatSpannable(String ke
             }""", 1)
 p.write_text(s)
 print("formatString brand forcing applied")
+
+# 2026-12-31: bottom nav violet + Persian persists (mahdi screenshot).
+# Bottom nav selected color = glass_tabSelected/glass_tabSelectedText
+# (ThemeColors defaults blue 0xFF1a91e6/0xFF0d7fcf; atthemes lack keys).
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ThemeColors.java"
+s = p.read_text()
+assert "0xFF1a91e6" in s and "0xFF0d7fcf" in s
+s = s.replace("defaultColors[key_glass_tabSelected] = 0xFF1a91e6;",
+              "defaultColors[key_glass_tabSelected] = 0xFF9333EA;")
+s = s.replace("defaultColors[key_glass_tabSelectedText] = 0xFF0d7fcf;",
+              "defaultColors[key_glass_tabSelectedText] = 0xFFA855F7;")
+s = s.replace("defaultColors[key_chats_tabUnreadActiveBackground] = 0xFF66ade1;",
+              "defaultColors[key_chats_tabUnreadActiveBackground] = 0xFF9333EA;")
+s = s.replace("defaultColors[key_profile_tabSelectedText] = 0xff3a95d5;",
+              "defaultColors[key_profile_tabSelectedText] = 0xFFA855F7;")
+s = s.replace("defaultColors[key_profile_tabSelectedLine] = 0xff4fa6e9;",
+              "defaultColors[key_profile_tabSelectedLine] = 0xFF9333EA;")
+p.write_text(s)
+import re as _re4
+for _f in (root / "TMessagesProj/src/main/assets").glob("*.attheme"):
+    _s = _f.read_text()
+    for _k, _v in (("glass_tabSelected", -7130134), ("glass_tabSelectedText", -5745161),
+                   ("chats_tabUnreadActiveBackground", -7130134),
+                   ("profile_tabSelectedText", -5745161), ("profile_tabSelectedLine", -7130134)):
+        if _re4.search(rf"(?m)^{_k}=-?\d+$", _s):
+            _s = _re4.sub(rf"(?m)^{_k}=-?\d+$", f"{_k}={_v}", _s)
+        else:
+            _s = _s.rstrip("\n") + f"\n{_k}={_v}\n"
+    _f.write_text(_s)
+print("Bottom nav violet")
+
+# Language reset: built-in fa (62 bundled strings) shadowed the saved
+# remote fa langpack at startup (merge skip above), so after restart
+# most strings fell back to English. Make fa remote-backed so startup
+# loads cached remote_fa.xml, and allow the saved remote fa to merge.
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java"
+s = p.read_text()
+_old = """        localeInfo.name = "فارسی";
+        localeInfo.nameEnglish = "Persian";
+        localeInfo.shortName = localeInfo.pluralLangCode = "fa";
+        localeInfo.pathToFile = null;"""
+assert _old in s, "fa registration anchor not found"
+s = s.replace(_old, _old.replace("localeInfo.pathToFile = null;",
+                                 'localeInfo.pathToFile = "remote";'), 1)
+_skip = """            if ("fa".equals(locale.shortName)) {
+                continue;
+            }
+"""
+assert s.count(_skip) == 2, "fa merge skip anchors not found"
+s = s.replace(_skip, "")
+# Default to fa whenever no explicit non-fa choice is saved, and save it.
+_old = """            if (!preferences.getBoolean("hamgap_persian_default", false)) {
+                preferences.edit().putBoolean("hamgap_persian_default", true).commit();
+                lang = "fa";
+            }"""
+assert _old in s, "persian default anchor not found"
+s = s.replace(_old, """            if (lang == null || "fa".equals(lang)) {
+                preferences.edit().putBoolean("hamgap_persian_default", true)
+                        .putString("language", "fa").commit();
+                lang = "fa";
+            }""", 1)
+p.write_text(s)
+print("Persian persistence fixed")
