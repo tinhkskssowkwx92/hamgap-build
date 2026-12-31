@@ -422,7 +422,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7445"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7446"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -618,3 +618,14 @@ for _f in (root / "TMessagesProj/src/main/assets").glob("*.attheme"):
         _s = _re2.sub(rf"(?m)^{_k}=-?\d+$", f"{_k}=-9697255", _s)
     _f.write_text(_s)
 print("Pressed violet")
+
+# 2026-12-31: phone label + FAB pressed violet (mahdi screenshots).
+import re as _re3
+for _f in (root / "TMessagesProj/src/main/assets").glob("*.attheme"):
+    _s = _f.read_text()
+    for _k in ("windowBackgroundWhiteValueText", "windowBackgroundWhiteBlueText", "windowBackgroundWhiteBlueText2",
+               "windowBackgroundWhiteBlueText3", "windowBackgroundWhiteBlueText4", "windowBackgroundWhiteBlueText5",
+               "windowBackgroundWhiteBlueText6", "windowBackgroundWhiteBlueText7", "featuredStickers_addButtonPressed"):
+        _s = _re3.sub(rf"(?m)^{_k}=-?\d+$", f"{_k}=-5745161", _s)
+    _f.write_text(_s)
+print("Label/FAB pressed violet")
