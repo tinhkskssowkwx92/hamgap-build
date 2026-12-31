@@ -21,12 +21,40 @@ def cpp_key(indent):
 p = root/"TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
 s = p.read_text()
 new_init = f'''void ConnectionsManager::initDatacenters() {{
-    // TEST BUILD: single custom MTProto server (web.owpengram.org public test server).
-    if (datacenters.find({DC}) == datacenters.end()) {{
+    // HamGap: single custom MTProto server (mahdi's own server).
+    // Force-migrate persisted config: an update install keeps tgnet.dat
+    // with the previous server's DC2 address + auth key, and the old
+    // init only added DC2 when absent, so the app kept dialing the old
+    // public test server and login spun forever (2026-12-31).
+    for (auto it = datacenters.begin(); it != datacenters.end();) {{
+        if (it->first != {DC}) {{
+            it = datacenters.erase(it);
+        }} else {{
+            ++it;
+        }}
+    }}
+    auto existing = datacenters.find({DC});
+    if (existing == datacenters.end()) {{
         Datacenter *datacenter = new Datacenter(instanceNum, {DC});
         datacenter->addAddressAndPort("{HOST}", {PORT}, 0, "");
         datacenters[{DC}] = datacenter;
+    }} else {{
+        Datacenter *datacenter = existing->second;
+        TcpAddress *current = datacenter->getCurrentAddress(0);
+        if (current == nullptr || current->address != "{HOST}" || current->port != {PORT}) {{
+            datacenter->clearAuthKey(HandshakeTypeAll);
+            std::vector<TcpAddress> addresses;
+            addresses.emplace_back("{HOST}", {PORT}, 0, "");
+            datacenter->replaceAddresses(addresses, 0);
+            datacenter->replaceAddresses(addresses, TcpAddressFlagTemp);
+            std::vector<TcpAddress> empty;
+            datacenter->replaceAddresses(empty, TcpAddressFlagIpv6);
+            datacenter->replaceAddresses(empty, TcpAddressFlagDownload);
+            datacenter->replaceAddresses(empty, TcpAddressFlagDownload | TcpAddressFlagIpv6);
+            datacenter->resetAddressAndPortNum();
+        }}
     }}
+    currentDatacenterId = {DC};
 }}'''
 s2, n = re.subn(r'void ConnectionsManager::initDatacenters\(\) \{.*?\n\}\n', new_init+"\n", s, count=1, flags=re.S)
 assert n == 1, "initDatacenters not replaced"
@@ -294,6 +322,8 @@ _fa = {
     "WrongCountry": "کد کشور نامعتبر است",
     "SyncContacts": "همگام‌سازی مخاطبان",
     "ConfirmCorrectNumber": "آیا این شماره درست است؟",
+    "CheckPhoneNumberYes": "بله", "Yes": "بله", "Edit": "ویرایش",
+    "Close": "بستن",
     "WrongNumberFormat": "قالب شماره اشتباه است",
     "EditNumber": "ویرایش شماره",
     "YourCode": "تأیید شمارهٔ تلفن",
@@ -422,7 +452,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7447"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7448"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -629,3 +659,17 @@ for _f in (root / "TMessagesProj/src/main/assets").glob("*.attheme"):
         _s = _re3.sub(rf"(?m)^{_k}=-?\d+$", f"{_k}=-5745161", _s)
     _f.write_text(_s)
 print("Label/FAB pressed violet")
+
+# 2026-12-31: confirm-number popup buttons hard Persian. They call
+# getString(R.string.Edit/CheckPhoneNumberYes) -> key=null, so the
+# key-based Yes/Edit forcing never hits; own server langpack is English.
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java"
+s = p.read_text()
+assert 'editTextView.setText(getString(R.string.Edit));' in s
+s = s.replace('editTextView.setText(getString(R.string.Edit));', 'editTextView.setText("ویرایش");', 1)
+assert 'confirmTextView.setText(getString(R.string.CheckPhoneNumberYes));' in s
+s = s.replace('confirmTextView.setText(getString(R.string.CheckPhoneNumberYes));', 'confirmTextView.setText("بله");', 1)
+assert 'confirmMessageView.setText(getString(R.string.ConfirmCorrectNumber));' in s
+s = s.replace('confirmMessageView.setText(getString(R.string.ConfirmCorrectNumber));', 'confirmMessageView.setText("آیا این شماره درست است؟");', 1)
+p.write_text(s)
+print("Confirm popup buttons Persian")
