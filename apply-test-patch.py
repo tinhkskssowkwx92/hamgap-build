@@ -787,3 +787,46 @@ s = s.replace(_old, """        if (false) {
             action = () -> {""", 1)
 p.write_text(s)
 print("Connecting title tap disabled")
+
+# 2026-12-31, mahdi: file-picker folder «Telegram» -> «Hamgap»;
+# blue section headers + toggles/slider -> violet.
+for _rel in ("TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertDocumentLayout.java",
+             "TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java",
+             "TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java"):
+    p = root / _rel
+    s = p.read_text()
+    s = s.replace('"Telegram"', '"Hamgap"')
+    p.write_text(s)
+print("Hamgap folder name")
+import re as _re5
+for _f in (root / "TMessagesProj/src/main/assets").glob("*.attheme"):
+    _s = _f.read_text()
+    for _k, _v in (("windowBackgroundWhiteBlueHeader", -5745161),
+                   ("switchTrackChecked", -7130134),
+                   ("switchTrackBlueChecked", -7130134),
+                   ("switchTrackBlueSelectorChecked", -7130134),
+                   ("windowBackgroundWhiteBlueText", -5745161),
+                   ("windowBackgroundWhiteBlueText2", -5745161),
+                   ("windowBackgroundWhiteBlueText3", -5745161),
+                   ("windowBackgroundWhiteBlueText4", -5745161),
+                   ("windowBackgroundWhiteBlueText5", -5745161),
+                   ("windowBackgroundWhiteBlueText6", -5745161),
+                   ("windowBackgroundWhiteBlueText7", -5745161),
+                   ("featuredStickers_addButton", -7130134),
+                   ("featuredStickers_addButtonPressed", -5745161),
+                   ("dialogFloatingButton", -7130134),
+                   ("dialogFloatingButtonPressed", -5745161),
+                   ("chats_actionBackground", -7130134),
+                   ("telegram_color", -7130134),
+                   ("telegram_color_text", -5745161)):
+        if _re5.search(rf"(?m)^{_k}=-?\d+$", _s):
+            _s = _re5.sub(rf"(?m)^{_k}=-?\d+$", f"{_k}={_v}", _s)
+        else:
+            _s = _s.rstrip("\n") + f"\n{_k}={_v}\n"
+    _f.write_text(_s)
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ThemeColors.java"
+s = p.read_text()
+s = s.replace("defaultColors[key_switchTrackBlueChecked] = 0xff1079C4;",
+              "defaultColors[key_switchTrackBlueChecked] = 0xFF9333EA;")
+p.write_text(s)
+print("Blue headers/toggles violet")
