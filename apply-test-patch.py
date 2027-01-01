@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7461"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7462"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -1168,3 +1168,37 @@ s = s.replace(_old, """                    if (!(res instanceof TLRPC.TL_contact
                     } else if (res instanceof TLRPC.TL_contacts_sponsoredPeers) {""", 1)
 p.write_text(s)
 print("Sponsored HamGap channel")
+
+# 2027-01-01 mahdi: fixed top banner اخبار هم گپ تبلیغات
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java"
+s = p.read_text()
+_old = "            topPanelLayout.addView(dialogsHintCell);"
+assert _old in s
+s = s.replace(_old, _old + '''
+            {
+                LinearLayout _banner = new LinearLayout(context);
+                _banner.setOrientation(LinearLayout.HORIZONTAL);
+                _banner.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                _banner.setPadding(dp(12), dp(8), dp(12), dp(8));
+                BackupImageView _logo = new BackupImageView(context);
+                _logo.setRoundRadius(dp(20));
+                org.telegram.ui.Components.AvatarDrawable _ad = new org.telegram.ui.Components.AvatarDrawable();
+                TLRPC.Chat _ch = getMessagesController().getChat(1L);
+                if (_ch != null) _logo.setForUserOrChat(_ch, _ad);
+                _banner.addView(_logo, LayoutHelper.createLinear(40, 40));
+                TextView _txt = new TextView(context);
+                _txt.setText("اخبار هم گپ  @HamGap\\nتبلیغات");
+                _txt.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15);
+                _txt.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
+                _banner.addView(_txt, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 12, 0, 0, 0));
+                _banner.setOnClickListener(v -> {
+                    Bundle _args = new Bundle();
+                    _args.putLong("chat_id", 1L);
+                    presentFragment(new ChatActivity(_args));
+                });
+                topPanelLayout.addView(_banner);
+                topPanelLayout.setPriority(_banner, 10);
+                topPanelLayout.setViewVisible(_banner, true, false);
+            }''', 1)
+p.write_text(s)
+print("Top banner HamGap channel")
