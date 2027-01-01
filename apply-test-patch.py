@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7454"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7455"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -990,3 +990,32 @@ s = s.replace(_old, """                    if (invoked) {
                     }""", 1)
 p.write_text(s)
 print("Proxy intent external only")
+
+# 2027-01-01 mahdi: new profile design always ON, version tap never opens debug
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
+s = p.read_text()
+s = s.replace("public static boolean profileNewDesign = false;", "public static boolean profileNewDesign = true;", 1)
+s = s.replace('profileNewDesign = preferences.getBoolean("profileNewDesign", false);', 'profileNewDesign = true;', 1)
+s = s.replace("profileNewDesign = !profileNewDesign;", "profileNewDesign = true;", 1)
+assert "public static boolean profileNewDesign = true;" in s
+p.write_text(s)
+print("New profile design always on")
+
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
+s = p.read_text()
+_old = """        versionView.setOnClickListener(v -> {
+            versionViewPressCount++;
+            if (versionViewPressCount < 2 && !BuildVars.DEBUG_PRIVATE_VERSION) {
+                try {
+                    Toast.makeText(getParentActivity(), getString(R.string.DebugMenuLongPress), Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+                return;
+            }
+            presentFragment(new DebugSettingsActivity());
+        });"""
+assert _old in s
+s = s.replace(_old, "        versionView.setOnClickListener(null);", 1)
+p.write_text(s)
+print("Version tap debug removed")
