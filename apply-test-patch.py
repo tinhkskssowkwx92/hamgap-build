@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7457"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7458"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -1072,3 +1072,17 @@ s = s.replace(_old, """            TLRPC.TL_contacts_resolveUsername req = new T
 s = s.replace("if (supportUser != null && supportUser.id == 333000) {", "if (supportUser != null && supportUser.id != 8888080L) {", 1)
 p.write_text(s)
 print("Support chat direct resolve")
+
+# 2027-01-01 mahdi: emoji status beside name, not on seen ticks
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java"
+s = p.read_text()
+_old = """        if (drawPremium && emojiStatus.getDrawable() != null) {
+            int w = dp(6 + 24 + 6);"""
+assert _old in s
+s = s.replace(_old, """        if (drawPremium && emojiStatus.getDrawable() != null) {
+            int w = dp(6 + 24 + 6) + ((drawCheck2 || drawClock) ? dp(28) : 0);""", 1)
+_old = "                    emojiStatusView.setTranslationX(gtx + nameMuteLeft - dp(2));"
+assert _old in s
+s = s.replace(_old, "                    emojiStatusView.setTranslationX(gtx + (LocaleController.isRTL ? Math.max(nameMuteLeft - dp(2), dp(78)) : nameMuteLeft - dp(2)));", 1)
+p.write_text(s)
+print("Emoji status beside name")
