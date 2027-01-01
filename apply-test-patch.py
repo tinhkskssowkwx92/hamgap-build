@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7459"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7460"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -1120,3 +1120,14 @@ s = s.replace(_old, _old + """
         } catch (Exception ignore) {}""", 1)
 p.write_text(s)
 print("Channel collectible backdrop local persist")
+
+# 2027-01-01 mahdi: gift sell sheet Stars only, no Gram option
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/Stars/SellGiftEnterPriceSheet.java"
+s = p.read_text()
+_old = "            bodyLayout.addView(radioButtonCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 0, 16, 0, 16));"
+assert _old in s
+s = s.replace(_old, "            radioButtonCell.setVisibility(android.view.View.GONE);", 1)
+s = s.replace("setAmount(AmountUtils.Amount.fromNano(startParams.asNano(), startParams.currency), !startParams.isZero(), true, false);",
+              "setAmount(AmountUtils.Amount.fromNano(startParams.currency == AmountUtils.Currency.STARS ? startParams.asNano() : 0, AmountUtils.Currency.STARS), startParams.currency == AmountUtils.Currency.STARS && !startParams.isZero(), true, false);", 1)
+p.write_text(s)
+print("Gift sell Stars only")
