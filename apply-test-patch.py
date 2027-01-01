@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7455"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7456"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -1019,3 +1019,34 @@ assert _old in s
 s = s.replace(_old, "        versionView.setOnClickListener(null);", 1)
 p.write_text(s)
 print("Version tap debug removed")
+
+# 2027-01-01 mahdi: existing folder names Persian everywhere
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java"
+s = p.read_text()
+_old = """    public ArrayList<DialogFilter> getDialogFilters() {
+        if (frozenDialogFilters != null) {
+            return frozenDialogFilters;
+        }
+        return dialogFilters;
+    }"""
+assert _old in s
+s = s.replace(_old, """    public ArrayList<DialogFilter> getDialogFilters() {
+        ArrayList<DialogFilter> _list = frozenDialogFilters != null ? frozenDialogFilters : dialogFilters;
+        if (_list != null) {
+            for (DialogFilter _f : _list) {
+                if (_f == null || _f.name == null) continue;
+                switch (_f.name) {
+                    case "Unread": _f.name = "خوانده‌نشده"; break;
+                    case "Personal": _f.name = "شخصی"; break;
+                    case "Unmuted": _f.name = "بی‌صدا نشده"; break;
+                    case "Groups": _f.name = "گروه‌ها"; break;
+                    case "Channels": _f.name = "کانال‌ها"; break;
+                    case "Bots": _f.name = "ربات‌ها"; break;
+                    case "All": case "All Chats": _f.name = "همه"; break;
+                }
+            }
+        }
+        return _list;
+    }""", 1)
+p.write_text(s)
+print("Existing folder names Persian")
