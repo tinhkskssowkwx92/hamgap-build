@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7458"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7459"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -1086,3 +1086,37 @@ assert _old in s
 s = s.replace(_old, "                    emojiStatusView.setTranslationX(gtx + (LocaleController.isRTL ? Math.max(nameMuteLeft - dp(2), dp(78)) : nameMuteLeft - dp(2)));", 1)
 p.write_text(s)
 print("Emoji status beside name")
+
+# 2027-01-01 mahdi: channel collectible backdrop persist locally (server EMOJI_STATUS_INVALID)
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java"
+s = p.read_text()
+_old = """    public void putChat(final TLRPC.Chat chat, boolean fromCache) {
+        if (chat == null) {
+            return;
+        }"""
+assert _old in s
+s = s.replace(_old, _old + """
+        try {
+            android.content.SharedPreferences _prefs = getMainSettings(currentAccount);
+            String _key = "hamgap_channel_emoji_" + chat.id;
+            if (chat.emoji_status instanceof TLRPC.TL_emojiStatusCollectible) {
+                SerializedData _data = new SerializedData();
+                chat.emoji_status.serializeToStream(_data);
+                _prefs.edit().putString(_key, Base64.encodeToString(_data.toByteArray(), Base64.DEFAULT)).apply();
+                _data.cleanup();
+            } else {
+                String _saved = _prefs.getString(_key, null);
+                if (_saved != null) {
+                    byte[] _bytes = Base64.decode(_saved, Base64.DEFAULT);
+                    SerializedData _data = new SerializedData(_bytes);
+                    TLRPC.EmojiStatus _status = TLRPC.EmojiStatus.TLdeserialize(_data, _data.readInt32(false), false);
+                    _data.cleanup();
+                    if (_status instanceof TLRPC.TL_emojiStatusCollectible) {
+                        chat.emoji_status = _status;
+                        chat.flags |= 512;
+                    }
+                }
+            }
+        } catch (Exception ignore) {}""", 1)
+p.write_text(s)
+print("Channel collectible backdrop local persist")
