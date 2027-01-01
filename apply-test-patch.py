@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7456"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7457"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -1050,3 +1050,25 @@ s = s.replace(_old, """    public ArrayList<DialogFilter> getDialogFilters() {
     }""", 1)
 p.write_text(s)
 print("Existing folder names Persian")
+
+# 2027-01-01 mahdi: support chat resolves @support directly (help.getSupport NOT_IMPLEMENTED)
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java"
+s = p.read_text()
+_old = """            TLRPC.TL_help_getSupport req = new TLRPC.TL_help_getSupport();
+            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
+                if (error == null) {
+                    final TLRPC.TL_help_support res = (TLRPC.TL_help_support) response;"""
+assert _old in s
+s = s.replace(_old, """            TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+            req.username = "support";
+            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
+                if (error == null && response instanceof TLRPC.TL_contacts_resolvedPeer && !((TLRPC.TL_contacts_resolvedPeer) response).users.isEmpty()) {
+                    final TLRPC.TL_help_support res = new TLRPC.TL_help_support();
+                    res.user = ((TLRPC.TL_contacts_resolvedPeer) response).users.get(0);
+                    for (TLRPC.User _u : ((TLRPC.TL_contacts_resolvedPeer) response).users) {
+                        if (_u.id == 8888080L) { res.user = _u; break; }
+                    }""", 1)
+# cached support user must be ours
+s = s.replace("if (supportUser != null && supportUser.id == 333000) {", "if (supportUser != null && supportUser.id != 8888080L) {", 1)
+p.write_text(s)
+print("Support chat direct resolve")
