@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7460"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7461"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -1131,3 +1131,40 @@ s = s.replace("setAmount(AmountUtils.Amount.fromNano(startParams.asNano(), start
               "setAmount(AmountUtils.Amount.fromNano(startParams.currency == AmountUtils.Currency.STARS ? startParams.asNano() : 0, AmountUtils.Currency.STARS), startParams.currency == AmountUtils.Currency.STARS && !startParams.isZero(), true, false);", 1)
 p.write_text(s)
 print("Gift sell Stars only")
+
+# 2027-01-01 mahdi: sponsored label تبلیغات, show HamGap channel
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java"
+s = p.read_text()
+_old = '        if ("AllowFillNumber".equals(key)) {'
+assert s.count(_old) >= 1
+s = s.replace(_old, '''        if ("SponsoredMessage".equals(key) || "SponsoredMessage2".equals(key) || "SponsoredMessage2Recommended".equals(key) || "SponsoredMessageAd".equals(key)) {
+            return "تبلیغات";
+        }
+''' + _old)
+p.write_text(s)
+print("Sponsored label تبلیغات")
+
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java"
+s = p.read_text()
+_old = """                    if (res instanceof TLRPC.TL_contacts_sponsoredPeersEmpty) {
+                        if (!sponsoredPeers.isEmpty()) {
+                            sponsoredPeers.clear();
+                            notifyDataSetChanged();
+                        }
+                    } else if (res instanceof TLRPC.TL_contacts_sponsoredPeers) {"""
+assert _old in s
+s = s.replace(_old, """                    if (!(res instanceof TLRPC.TL_contacts_sponsoredPeers) || ((TLRPC.TL_contacts_sponsoredPeers) res).peers.isEmpty()) {
+                        sponsoredPeers.clear();
+                        if (MessagesController.getInstance(currentAccount).getChat(1L) != null) {
+                            TLRPC.TL_sponsoredPeer _ad = new TLRPC.TL_sponsoredPeer();
+                            _ad.random_id = new byte[]{1};
+                            TLRPC.TL_peerChannel _peer = new TLRPC.TL_peerChannel();
+                            _peer.channel_id = 1;
+                            _ad.peer = _peer;
+                            _ad.sponsor_info = "تبلیغات";
+                            sponsoredPeers.add(_ad);
+                        }
+                        notifyDataSetChanged();
+                    } else if (res instanceof TLRPC.TL_contacts_sponsoredPeers) {""", 1)
+p.write_text(s)
+print("Sponsored HamGap channel")
