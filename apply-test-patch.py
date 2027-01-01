@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7452"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7453"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -830,3 +830,77 @@ s = s.replace("defaultColors[key_switchTrackBlueChecked] = 0xff1079C4;",
               "defaultColors[key_switchTrackBlueChecked] = 0xFF9333EA;")
 p.write_text(s)
 print("Blue headers/toggles violet")
+
+# 2027-01-01 mahdi: folders fa, sliders violet, Hamgap folders, no proxy row
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/FiltersSetupActivity.java"
+s = p.read_text()
+_old = """            textView.setText(filter.filter.title.text);
+            valueTextView.setText(filter.description);"""
+assert _old in s
+s = s.replace(_old, """            String _t = filter.filter.title.text;
+            String _d = filter.description;
+            if (_t != null) {
+                switch (_t) {
+                    case "Unread": _t = "خوانده‌نشده"; break;
+                    case "Personal": _t = "شخصی"; break;
+                    case "Unmuted": _t = "بی‌صدا نشده"; break;
+                    case "Groups": _t = "گروه‌ها"; break;
+                    case "Channels": _t = "کانال‌ها"; break;
+                    case "Bots": _t = "ربات‌ها"; break;
+                }
+            }
+            if (_d != null) {
+                _d = _d.replace("New messages", "پیام‌های جدید")
+                        .replace("Personal chats", "گفتگوهای شخصی")
+                        .replace("Unmuted chats", "گفتگوهای بی‌صدا نشده")
+                        .replace("Group chats", "گفتگوهای گروهی")
+                        .replace("Channels only", "فقط کانال‌ها")
+                        .replace("Bot chats", "گفتگوهای ربات");
+            }
+            textView.setText(_t);
+            valueTextView.setText(_d);""", 1)
+p.write_text(s)
+print("Suggested folders Persian")
+
+import re as _re6
+for _f in (root / "TMessagesProj/src/main/assets").glob("*.attheme"):
+    _s = _f.read_text()
+    for _k, _v in (("player_progress", -7130134),
+                   ("windowBackgroundWhiteInputFieldActivated", -7130134),
+                   ("dialogInputFieldActivated", -7130134),
+                   ("chat_messagePanelIcons", -5745161),
+                   ("windowBackgroundWhiteValueText", -5745161)):
+        if _re6.search(rf"(?m)^{_k}=-?\d+$", _s):
+            _s = _re6.sub(rf"(?m)^{_k}=-?\d+$", f"{_k}={_v}", _s)
+        else:
+            _s = _s.rstrip("\n") + f"\n{_k}={_v}\n"
+    _f.write_text(_s)
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ThemeColors.java"
+s = p.read_text()
+s = _re6.sub(r"defaultColors\[key_player_progress\] = 0x[0-9a-fA-F]+;",
+             "defaultColors[key_player_progress] = 0xFF9333EA;", s)
+p.write_text(s)
+print("Sliders violet")
+
+for _rel in ("TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java",
+             "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java",
+             "TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java",
+             "TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertDocumentLayout.java"):
+    p = root / _rel
+    s = p.read_text()
+    for _n in ("Audio", "Documents", "Files", "Images", "Video", "Stories"):
+        s = s.replace(f'"Telegram {_n}"', f'"Hamgap {_n}"')
+    p.write_text(s)
+print("Hamgap media folders")
+
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/DataSettingsActivity.java"
+s = p.read_text()
+_old = """        proxySectionRow = rowCount++;
+        proxyRow = rowCount++;
+        proxySection2Row = rowCount++;"""
+assert _old in s
+s = s.replace(_old, """        proxySectionRow = -1;
+        proxyRow = -1;
+        proxySection2Row = -1;""", 1)
+p.write_text(s)
+print("Proxy settings row removed")
