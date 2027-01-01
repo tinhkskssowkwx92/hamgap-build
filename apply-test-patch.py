@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7464"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7465"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -1169,39 +1169,25 @@ s = s.replace(_old, """                    if (!(res instanceof TLRPC.TL_contact
 p.write_text(s)
 print("Sponsored HamGap channel")
 
-# 2027-01-01 mahdi: fixed top banner اخبار هم گپ تبلیغات
+# 2027-01-01 mahdi: sponsored-style ads row, first at top of chat list,
+# online-controlled from the OwpenGram panel (placement list).
 p = root / "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java"
 s = p.read_text()
 _old = "            topPanelLayout.addView(dialogsHintCell);"
 assert _old in s
 s = s.replace(_old, _old + '''
             {
-                LinearLayout _banner = new LinearLayout(context);
-                _banner.setOrientation(LinearLayout.HORIZONTAL);
-                _banner.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                _banner.setPadding(dp(12), dp(8), dp(12), dp(8));
-                BackupImageView _logo = new BackupImageView(context);
-                _logo.setRoundRadius(dp(20));
-                org.telegram.ui.Components.AvatarDrawable _ad = new org.telegram.ui.Components.AvatarDrawable();
-                TLRPC.Chat _ch = getMessagesController().getChat(1L);
-                if (_ch != null) _logo.setForUserOrChat(_ch, _ad);
-                _banner.addView(_logo, LayoutHelper.createLinear(40, 40));
-                TextView _txt = new TextView(context);
-                _txt.setText("اخبار هم گپ  @HamGap\\nتبلیغات");
-                _txt.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15);
-                _txt.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
-                _banner.addView(_txt, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 12, 0, 0, 0));
-                _banner.setOnClickListener(v -> {
+                android.view.View _adRow = org.telegram.messenger.HamGapAds.createRow(context, currentAccount, "list", 0, (channelId, username) -> {
                     Bundle _args = new Bundle();
-                    _args.putLong("chat_id", 1L);
+                    _args.putLong("chat_id", channelId);
                     presentFragment(new ChatActivity(_args));
                 });
-                topPanelLayout.addView(_banner);
-                topPanelLayout.setPriority(_banner, 10);
-                topPanelLayout.setViewVisible(_banner, true, false);
+                topPanelLayout.addView(_adRow);
+                topPanelLayout.setPriority(_adRow, 10);
+                topPanelLayout.setViewVisible(_adRow, true, false);
             }''', 1)
 p.write_text(s)
-print("Top banner HamGap channel")
+print("Sponsored-style ads row at top of chat list")
 
 # 2027-01-01 mahdi: BotFather/Stickers bot texts Persian in display layer
 p = root / "TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java"
@@ -1253,7 +1239,9 @@ import shutil as _shutil
 _src = pathlib.Path(__file__).resolve().parent / "webproto" / "HamGapWebTransport.java"
 _dst = root / "TMessagesProj/src/main/java/org/telegram/messenger/HamGapWebTransport.java"
 _shutil.copyfile(_src, _dst)
-print("HamGapWebTransport.java installed")
+_shutil.copyfile(pathlib.Path(__file__).resolve().parent / "webproto" / "HamGapAds.java",
+                 root / "TMessagesProj/src/main/java/org/telegram/messenger/HamGapAds.java")
+print("HamGapWebTransport.java + HamGapAds.java installed")
 
 p = root / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 s = p.read_text()
@@ -1299,3 +1287,34 @@ s = s.replace(_old, """        int hamGapWebPort = HamGapWebTransport.start();
             }""", 1)
 p.write_text(s)
 print("Legacy proxy toggles keep built-in transport")
+
+# 2027-01-01 mahdi: «تبلیغات» at bottom of channel/group conversations,
+# same online panel control (placement "bottom"). Not in private chats
+# (currentChat == null there) and not inside the advertised channel.
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java"
+s = p.read_text()
+_old = "        chatInputBubbleContainer.addView(chatActivityEnterView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM, 7, 0, 7, 0));"
+assert _old in s, "ChatActivity enter view anchor not found"
+s = s.replace(_old, _old + """
+        if (currentChat != null) {
+            android.view.View _adRow = org.telegram.messenger.HamGapAds.createRow(context, currentAccount, "bottom", dialog_id, (channelId, username) -> {
+                Bundle _args = new Bundle();
+                _args.putLong("chat_id", channelId);
+                presentFragment(new ChatActivity(_args));
+            });
+            chatInputBubbleContainer.addView(_adRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 58, Gravity.LEFT | Gravity.BOTTOM, 7, 0, 7, 58));
+        }""", 1)
+p.write_text(s)
+print("Bottom ads row in channels/groups")
+
+# 2027-01-01 mahdi: BotFather/Stickers full Persian sweep (display layer)
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java"
+s = p.read_text()
+_old = "                messageText = _t;"
+assert _old in s
+s = s.replace(_old, '                _t = _t\n                    .replace("What do you want to do with the bot?", "با این ربات می\u200cخوای چیکار کنی؟")\n                    .replace("What would you like to change?", "چی رو می\u200cخوای تغییر بدی؟")\n                    .replace("Send me the new name for your bot.", "اسم جدید رباتت رو بفرست.")\n                    .replace("Send me the new description for the bot.", "توضیحات جدید رباتت رو بفرست.")\n                    .replace("Send me the new \'About\' text.", "متن «درباره»ی جدید رو بفرست.")\n                    .replace("Send me a list of commands for your bot.", "لیست دستورهای رباتت رو بفرست.")\n                    .replace("Please use this format:", "لطفاً با این قالب بفرست:")\n                    .replace("Choose a bot to edit:", "رباتی که می\u200cخوای ویرایش کنی رو انتخاب کن:")\n                    .replace("Here is your current bot list.", "این لیست ربات\u200cهای فعلی توئه.")\n                    .replace("You have currently no bots.", "الان هیچ رباتی نداری.")\n                    .replace("That bot is no longer available.", "اون ربات دیگه در دسترس نیست.")\n                    .replace("Sorry, that name is invalid.", "ببخشید، این اسم معتبر نیست.")\n                    .replace("Please try a different one.", "لطفاً یه اسم دیگه امتحان کن.")\n                    .replace("Please choose a different name.", "لطفاً یه اسم دیگه انتخاب کن.")\n                    .replace("Sorry, this username is already taken.", "ببخشید، این نام کاربری قبلاً گرفته شده.")\n                    .replace("Please send a username for your bot.", "لطفاً یه نام کاربری برای رباتت بفرست.")\n                    .replace("Send the bot\'s username:", "نام کاربری ربات رو بفرست:")\n                    .replace("It must end in `bot`.", "باید به bot ختم بشه.")\n                    .replace("The old token stopped working.", "توکن قبلی دیگه کار نمی\u200cکنه.")\n                    .replace("The old token will stop working immediately.", "توکن قبلی بلافاصله از کار می\u200cافته.")\n                    .replace("The current token will stop working immediately, and every session logged in with it will be terminated.", "توکن فعلی بلافاصله از کار می\u200cافته و همه\u200cی نشست\u200cهای واردشده با اون قطع می\u200cشن.")\n                    .replace("This cannot be undone: the token stops working and every session of the bot is terminated.", "این کار برگشت نداره: توکن از کار می\u200cافته و همه\u200cی نشست\u200cهای ربات قطع می\u200cشن.")\n                    .replace("Its token no longer works and all of its sessions have been terminated.", "توکنش دیگه کار نمی\u200cکنه و همه\u200cی نشست\u200cهاش قطع شدن.")\n                    .replace("Here is the token for bot", "این توکن رباته:")\n                    .replace("Anything else I can do for you?", "کار دیگه\u200cای هم هست که برات انجام بدم؟")\n                    .replace("There is nothing to cancel.", "چیزی برای لغو کردن نیست.")\n                    .replace("I wasn\'t doing anything anyway.", "داشتم کاری انجام نمی\u200cدادم.")\n                    .replace("Unknown command.", "دستور ناشناخته\u200cست.")\n                    .replace("I do not know that command. Send /help for the list.", "این دستور رو نمی\u200cشناسم. برای دیدن لیست، /help رو بفرست.")\n                    .replace("Sorry, deleting bots is not supported on this server.", "ببخشید، حذف ربات روی این سرور پشتیبانی نمی\u200cشه.")\n                    .replace("Something went wrong, I forgot which bot we were editing.", "یه مشکلی پیش اومد، یادم رفت کدوم ربات رو داشتیم ویرایش می\u200cکردیم.")\n                    .replace("Something went wrong, I forgot what we were doing.", "یه مشکلی پیش اومد، یادم رفت داشتیم چیکار می\u200cکردیم.")\n                    .replace("Send /newpack to create a sticker pack.", "برای ساخت پک استیکر، /newpack رو بفرست.")\n                    .replace("Send /newpack to create a sticker pack or /newemoji to create a custom emoji pack.", "برای ساخت پک استیکر /newpack و برای ساخت پک ایموجی سفارشی /newemoji رو بفرست.")\n                    .replace("Start a pack first with /newpack or /newemoji.", "اول با /newpack یا /newemoji یه پک شروع کن.")\n                    .replace("Alright, a new sticker pack. Send me a title for it.", "خب، یه پک استیکر جدید. یه عنوان براش بفرست.")\n                    .replace("Send a sticker material document to add, or /cancel.", "فایل استیکر رو برای اضافه\u200cکردن بفرست، یا /cancel رو بزن.")\n                    .replace("Now send the sticker material document to add.", "حالا فایل استیکر رو برای اضافه\u200cکردن بفرست.")\n                    .replace("Send the emoji for the last document, or /cancel.", "ایموجی مربوط به آخرین فایل رو بفرست، یا /cancel رو بزن.")\n                    .replace("Now send the emoji that should be associated with this item.", "حالا ایموجی مربوط به این مورد رو بفرست.")\n                    .replace("Now send the emoji that should be associated with this added item.", "حالا ایموجی مربوط به این مورد اضافه\u200cشده رو بفرست.")\n                    .replace("Your pack is published and installed.", "پکت منتشر و نصب شد.")\n                    .replace("You don\'t have any packs yet. Use /newpack or /newemoji to create one.", "هنوز هیچ پکی نداری. برای ساختش از /newpack یا /newemoji استفاده کن.")\n                    .replace("That pack is no longer available.", "اون پک دیگه در دسترس نیست.")\n                    .replace("That short name is already taken.", "این نام کوتاه قبلاً گرفته شده.")\n                    .replace("Sorry, this short name is invalid.", "ببخشید، این نام کوتاه معتبر نیست.")\n                    .replace("That document is already in this pack.", "این فایل قبلاً توی این پک هست.")\n                    .replace("Please send a sticker, custom emoji, TGS, Lottie JSON, or WebP document.", "لطفاً یه استیکر، ایموجی سفارشی، فایل TGS، Lottie JSON یا WebP بفرست.")\n                    .replace("Sticker pack editing is not available right now.", "ویرایش پک استیکر الان در دسترس نیست.")\n                    .replace("Sticker pack listing is not available right now.", "لیست پک\u200cهای استیکر الان در دسترس نیست.")\n                    .replace("I lost the pack selection.", "انتخاب پک رو از دست دادم.")\n                    .replace("Please enter a different title.", "لطفاً یه عنوان دیگه وارد کن.")\n                    .replace("Send it as a photo, not as a file.", "به\u200cصورت عکس بفرست، نه فایل.")\n                    .replace("Choose a bot to create a new game for.", "رباتی رو انتخاب کن که می\u200cخوای براش بازی جدید بسازی.")\n                    .replace("Choose a bot to edit one of its games.", "رباتی رو انتخاب کن که می\u200cخوای یکی از بازی\u200cهاش رو ویرایش کنی.")\n                    .replace("OK. Please enter a title for the game.", "خب. لطفاً یه عنوان برای بازی وارد کن.")\n                    .replace("Send me the new title for the game.", "عنوان جدید بازی رو بفرست.")\n                    .replace("Send me the new description for the game.", "توضیحات جدید بازی رو بفرست.")\n                    .replace("Please upload a photo, 640x360 pixels.", "لطفاً یه عکس با اندازه\u200cی 640x360 آپلود کن.")\n                    .replace("Success! Game updated.", "انجام شد! بازی به\u200cروز شد.")\n                    .replace("Done! Congratulations on your new game.", "انجام شد! ساخت بازی جدیدت مبارک.")\n                    .replace("Success! Inline settings updated.", "انجام شد! تنظیمات اینلاین به\u200cروز شد.")\n                    .replace("Success! Inline feedback settings updated.", "انجام شد! تنظیمات بازخورد اینلاین به\u200cروز شد.")\n                    .replace("With inline mode on, people can use the bot in any chat by typing its username in the message field.", "با روشن\u200cبودن حالت اینلاین، کاربرا می\u200cتونن با نوشتن نام کاربری ربات در کادر پیام، در هر چتی ازش استفاده کنن.")\n                    .replace("Group invitations are blocked: the bot can\'t be added to groups.", "دعوت به گروه بسته\u200cست: ربات رو نمی\u200cشه به گروه\u200cها اضافه کرد.")\n                    .replace("The bot will receive all messages that people send to groups.", "ربات همه\u200cی پیام\u200cهایی که مردم در گروه\u200cها می\u200cفرستن رو دریافت می\u200cکنه.")\n                    .replace("People will see this description when they open a chat with your bot, in a block titled \'What can this bot do?\'.", "مردم وقتی چت رباتت رو باز کنن، این توضیحات رو در بخشی با عنوان «این ربات چه کاری می\u200cتونه انجام بده؟» می\u200cبینن.")\n                    .replace("Now send me the title for the menu button, e.g.", "حالا عنوان دکمه\u200cی منو رو بفرست، مثلاً")\n                    .replace("Sorry, that menu button is invalid.", "ببخشید، این دکمه\u200cی منو معتبر نیست.")\n                    .replace("Bot Management is currently", "مدیریت ربات در حال حاضر")\n                    .replace("create a new bot", "ساخت ربات جدید")\n                    .replace("edit bots", "ویرایش ربات\u200cها")\n                    .replace("start the sticker pack assistant", "شروع دستیار پک استیکر")\n                    .replace("create a sticker pack", "ساخت پک استیکر");\n                messageText = _t;', 1)
+_old2 = "        if (messageText == null) {"
+assert _old2 in s
+s = s.replace(_old2, '        if (messageOwner != null && messageOwner.reply_markup instanceof TLRPC.TL_replyInlineMarkup) {\n            for (org.telegram.tgnet.tl.TL_keyboard.KeyboardInlineButtonRow _row : ((TLRPC.TL_replyInlineMarkup) messageOwner.reply_markup).rows) {\n                if (_row.buttons == null) continue;\n                for (org.telegram.tgnet.tl.TL_keyboard.KeyboardInlineButton _b : _row.buttons) {\n                    if (_b.text == null) continue;\n                    switch (_b.text) {\n                        case "Back to Edit Bot": _b.text = "برگشت به ویرایش ربات"; break;\n                        case "Back to Menu": _b.text = "برگشت به منو"; break;\n                        case "Back": _b.text = "برگشت"; break;\n                        case "Cancel": _b.text = "لغو"; break;\n                        case "Delete Bot": _b.text = "حذف ربات"; break;\n                        case "Yes, delete the bot": _b.text = "بله، ربات رو حذف کن"; break;\n                        case "Yes, I am totally sure": _b.text = "بله، کاملاً مطمئنم"; break;\n                        case "Edit Bot": _b.text = "ویرایش ربات"; break;\n                        case "Edit Description Picture": _b.text = "ویرایش عکس توضیحات"; break;\n                        case "Create a New Bot": _b.text = "ساخت ربات جدید"; break;\n                        case "Open App": _b.text = "باز کردن برنامه"; break;\n                        case "Skip": _b.text = "رد کردن"; break;\n                        case "Done": _b.text = "انجام شد"; break;\n                        case "Enable": _b.text = "فعال کردن"; break;\n                        case "Disable": _b.text = "غیرفعال کردن"; break;\n                        case "Turn location data off": _b.text = "خاموش کردن داده\u200cی موقعیت"; break;\n                        case "Find a username": _b.text = "پیدا کردن نام کاربری"; break;\n                    }\n                }\n            }\n        }\n' + _old2, 1)
+p.write_text(s)
+print("BotFather/Stickers Persian sweep")
