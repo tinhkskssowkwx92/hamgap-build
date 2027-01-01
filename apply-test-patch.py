@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7463"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7464"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -1243,3 +1243,59 @@ s = s.replace(_old, """        if (messageText != null && messageOwner != null &
 """ + _old, 1)
 p.write_text(s)
 print("Bot texts Persian display")
+
+# 2027-01-01 mahdi: built-in HTTPS/WebSocket transport (national-internet
+# prototype). tgnet connects to a loopback SOCKS5 listener; each stream
+# rides inside WSS to our server (/apiws via Caddy), with direct TCP
+# fallback inside the transport. Hidden/automatic: stored proxy settings
+# are ignored and no proxy UI is shown.
+import shutil as _shutil
+_src = pathlib.Path(__file__).resolve().parent / "webproto" / "HamGapWebTransport.java"
+_dst = root / "TMessagesProj/src/main/java/org/telegram/messenger/HamGapWebTransport.java"
+_shutil.copyfile(_src, _dst)
+print("HamGapWebTransport.java installed")
+
+p = root / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
+s = p.read_text()
+_old = "import org.telegram.messenger.FileLoader;"
+assert _old in s
+s = s.replace(_old, _old + "\nimport org.telegram.messenger.HamGapWebTransport;", 1)
+_old = """        final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
+        final ProxySettings proxySettings = ProxySettings.fromSharedPreferences(preferences);
+        if (preferences.getBoolean("proxy_enabled", false) && proxySettings.isValid()) {
+            if (proxySettings.getType() == ProxySettings.Type.WEB) {
+                int localPort = WebProxyTransport.start(proxySettings.getAddress(), proxySettings.getSecret());
+                native_setProxySettings(currentAccount, "127.0.0.1", localPort != 0 ? localPort : 9, "", "",
+                        proxySettings.getSecret());
+            } else {
+                native_setProxySettings(currentAccount, proxySettings.getAddress(), proxySettings.getPort(),
+                        proxySettings.getUser(), proxySettings.getPassword(), proxySettings.getSecret());
+            }
+        }"""
+assert _old in s, "ConnectionsManager.init proxy anchor not found"
+s = s.replace(_old, """        int hamGapWebPort = HamGapWebTransport.start();
+        if (hamGapWebPort != 0) {
+            native_setProxySettings(currentAccount, "127.0.0.1", hamGapWebPort, "", "", "");
+        }""", 1)
+p.write_text(s)
+print("Built-in HTTPS/WebSocket transport is the automatic default")
+
+# Any legacy proxy toggle must not disable the built-in transport.
+p = root / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
+s = p.read_text()
+_old = """        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (enabled && settings != null && settings.isValid()) {
+                native_setProxySettings(a, address, port, username, password, secret);
+            } else {
+                native_setProxySettings(a, "", 1080, "", "", "");
+            }"""
+assert _old in s, "setProxySettings loop anchor not found"
+s = s.replace(_old, """        int hamGapWebPort = HamGapWebTransport.start();
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (hamGapWebPort != 0) {
+                native_setProxySettings(a, "127.0.0.1", hamGapWebPort, "", "", "");
+            } else {
+                native_setProxySettings(a, "", 1080, "", "", "");
+            }""", 1)
+p.write_text(s)
+print("Legacy proxy toggles keep built-in transport")
