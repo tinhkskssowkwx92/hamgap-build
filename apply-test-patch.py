@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7453"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7454"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -904,3 +904,89 @@ s = s.replace(_old, """        proxySectionRow = -1;
         proxySection2Row = -1;""", 1)
 p.write_text(s)
 print("Proxy settings row removed")
+
+# 2027-01-01 mahdi build 7454: premium gift, hide Telegram folders, proxy links external
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java"
+s = p.read_text()
+_old = '                if ("XTR".equalsIgnoreCase(option.currency)) continue;'
+assert _old in s
+s = s.replace(_old, '''                if ("XTR".equalsIgnoreCase(option.currency)) {
+                    boolean _hasMoney = false;
+                    for (TLRPC.TL_premiumGiftCodeOption _o : options) {
+                        if (_o != option && !"XTR".equalsIgnoreCase(_o.currency) && _o.months == option.months) { _hasMoney = true; break; }
+                    }
+                    if (_hasMoney) continue;
+                }''', 1)
+p.write_text(s)
+print("Premium gift tiers XTR visible")
+
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/boosts/BoostRepository.java"
+s = p.read_text()
+_old = """                boolean isAvailableInGoogleStore = item.store_product != null;
+                if (isAvailableInGoogleStore) {"""
+assert _old in s
+s = s.replace(_old, """                boolean isAvailableInGoogleStore = item.store_product != null;
+                if (isAvailableInGoogleStore || "XTR".equalsIgnoreCase(item.currency)) {""", 1)
+p.write_text(s)
+print("Premium gift billing filter keeps XTR")
+
+p = root / "TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertDocumentLayout.java"
+s = p.read_text()
+_old = """            if (file.getName().indexOf('.') == 0) {
+                continue;
+            }
+
+            if (file.equals(storiesDir)) {"""
+assert _old in s
+s = s.replace(_old, """            if (file.getName().indexOf('.') == 0) {
+                continue;
+            }
+            if (file.isDirectory() && file.getName().startsWith("Telegram")) {
+                continue;
+            }
+
+            if (file.equals(storiesDir)) {""", 1)
+p.write_text(s)
+print("Telegram folders hidden in picker")
+
+_proxy_code = '''
+        try {
+            String _u = uri.toString().toLowerCase();
+            if (_u.contains("/proxy?") || _u.contains("/proxy/") || _u.startsWith("tg://proxy") || _u.startsWith("tg://socks") || _u.contains("t.me/proxy")) {
+                try {
+                    Intent _tg = new Intent(Intent.ACTION_VIEW, uri);
+                    _tg.setPackage("org.telegram.messenger");
+                    _tg.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (_tg.resolveActivity(context.getPackageManager()) != null) {
+                        context.startActivity(_tg);
+                    }
+                } catch (Exception ignore) {}
+                return;
+            }
+        } catch (Exception ignore) {}
+'''
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/browser/Browser.java"
+s = p.read_text()
+_old = """    public static void openUrl(final Context context, Uri uri, boolean _allowCustom, boolean tryTelegraph, boolean forceNotInternalForApps, Progress inCaseLoading, String browser, boolean allowIntent, boolean allowInAppBrowser, boolean forceRequest, boolean keepWebAuthTokens) {
+        if (context == null || uri == null) {
+            return;
+        }"""
+assert _old in s
+s = s.replace(_old, _old + _proxy_code, 1)
+p.write_text(s)
+print("Proxy links open in Telegram only")
+
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java"
+s = p.read_text()
+_old = "                    if (invoked) showProxyAlert(activity, proxySettings);"
+assert _old in s
+s = s.replace(_old, """                    if (invoked) {
+                        try {
+                            Intent _tg = new Intent(Intent.ACTION_VIEW, data);
+                            _tg.setPackage("org.telegram.messenger");
+                            _tg.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            if (_tg.resolveActivity(activity.getPackageManager()) != null) activity.startActivity(_tg);
+                        } catch (Exception ignore) {}
+                    }""", 1)
+p.write_text(s)
+print("Proxy intent external only")
