@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7462"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7463"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -1202,3 +1202,44 @@ s = s.replace(_old, _old + '''
             }''', 1)
 p.write_text(s)
 print("Top banner HamGap channel")
+
+# 2027-01-01 mahdi: BotFather/Stickers bot texts Persian in display layer
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java"
+s = p.read_text()
+_old = """        if (messageText == null) {
+            messageText = "";
+        }
+
+        isEmbedVideoCached = null;"""
+assert _old in s
+s = s.replace(_old, """        if (messageText != null && messageOwner != null && !messageOwner.out) {
+            String _t = messageText.toString();
+            if (_t.contains("BotFather") || _t.contains("bot") || _t.contains("sticker") || _t.contains("Sticker")) {
+                _t = _t.replace("I can help you create and manage Telegram bots.", "من می‌تونم بهت کمک کنم ربات هم‌گپ بسازی و مدیریتش کنی.")
+                    .replace("If you're new to the Bot API, please see the manual.", "اگه تازه با Bot API آشنا شدی، راهنما رو ببین.")
+                    .replace("You can control me by sending these commands:", "با این دستورها می‌تونی من رو کنترل کنی:")
+                    .replace("create a new bot", "ساخت ربات جدید")
+                    .replace("edit bot", "ویرایش ربات")
+                    .replace("Alright, a new bot. How are we going to call it? Please choose a name for your bot.", "خب، یه ربات جدید. اسمش رو چی بذاریم؟ لطفاً یه اسم برای رباتت انتخاب کن.")
+                    .replace("Good. Now let's choose a username for your bot. It must end in `bot`. Like this, for example: TetrisBot or tetris_bot.", "خوب شد. حالا یه نام کاربری برای رباتت انتخاب کن. باید به bot ختم بشه. مثلاً: TetrisBot یا tetris_bot.")
+                    .replace("Done! Congratulations on your new bot.", "انجام شد! ساخت ربات جدیدت مبارک.")
+                    .replace("Use this token to access the HTTP API:", "با این توکن به HTTP API دسترسی داری:")
+                    .replace("Keep your token secure and store it safely, it can be used by anyone to control your bot.", "توکنت رو امن نگه دار، هر کسی با اون می‌تونه رباتت رو کنترل کنه.")
+                    .replace("Sorry, this username is already taken. Please try something different.", "ببخشید، این نام کاربری قبلاً گرفته شده. یه اسم دیگه امتحان کن.")
+                    .replace("Sorry, the bot name is invalid.", "ببخشید، اسم ربات معتبر نیست.")
+                    .replace("Choose a bot to edit:", "رباتی که می‌خوای ویرایش کنی رو انتخاب کن:")
+                    .replace("I can help you create and manage sticker sets.", "من می‌تونم بهت کمک کنم ست استیکر بسازی و مدیریتش کنی.")
+                    .replace("create a new sticker set", "ساخت ست استیکر جدید")
+                    .replace("add a sticker to a set", "اضافه کردن استیکر به ست")
+                    .replace("delete a sticker from a set", "حذف استیکر از ست")
+                    .replace("Alright! A new sticker set. How are we going to call it? Please choose a name for your set.", "خب! یه ست استیکر جدید. اسمش رو چی بذاریم؟ لطفاً یه اسم برای ستت انتخاب کن.")
+                    .replace("Please send me the sticker.", "لطفاً استیکر رو برام بفرست.")
+                    .replace("Thanks! Now send me an emoji that corresponds to your first sticker.", "ممنون! حالا یه ایموجی که با استیکر اولت جور باشه بفرست.")
+                    .replace("Invalid command.", "دستور نامعتبره.")
+                    .replace("Unknown command.", "دستور ناشناخته‌ست.");
+                messageText = _t;
+            }
+        }
+""" + _old, 1)
+p.write_text(s)
+print("Bot texts Persian display")
