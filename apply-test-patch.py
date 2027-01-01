@@ -462,7 +462,7 @@ print("Country code field locked")
 # Bump versionCode so this build updates the installed run-9 build in place.
 p = root / "gradle.properties"; s = p.read_text()
 assert "APP_VERSION_CODE=7421" in s
-p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7465"))
+p.write_text(s.replace("APP_VERSION_CODE=7421", "APP_VERSION_CODE=7466"))
 print(f"HamGap logo applied ({_written} icon files), versionCode 7437")
 
 # 6. local.properties: only point at an SDK that actually exists on this machine.
@@ -1318,3 +1318,33 @@ assert _old2 in s
 s = s.replace(_old2, '        if (messageOwner != null && messageOwner.reply_markup instanceof TLRPC.TL_replyInlineMarkup) {\n            for (org.telegram.tgnet.tl.TL_keyboard.KeyboardInlineButtonRow _row : ((TLRPC.TL_replyInlineMarkup) messageOwner.reply_markup).rows) {\n                if (_row.buttons == null) continue;\n                for (org.telegram.tgnet.tl.TL_keyboard.KeyboardInlineButton _b : _row.buttons) {\n                    if (_b.text == null) continue;\n                    switch (_b.text) {\n                        case "Back to Edit Bot": _b.text = "برگشت به ویرایش ربات"; break;\n                        case "Back to Menu": _b.text = "برگشت به منو"; break;\n                        case "Back": _b.text = "برگشت"; break;\n                        case "Cancel": _b.text = "لغو"; break;\n                        case "Delete Bot": _b.text = "حذف ربات"; break;\n                        case "Yes, delete the bot": _b.text = "بله، ربات رو حذف کن"; break;\n                        case "Yes, I am totally sure": _b.text = "بله، کاملاً مطمئنم"; break;\n                        case "Edit Bot": _b.text = "ویرایش ربات"; break;\n                        case "Edit Description Picture": _b.text = "ویرایش عکس توضیحات"; break;\n                        case "Create a New Bot": _b.text = "ساخت ربات جدید"; break;\n                        case "Open App": _b.text = "باز کردن برنامه"; break;\n                        case "Skip": _b.text = "رد کردن"; break;\n                        case "Done": _b.text = "انجام شد"; break;\n                        case "Enable": _b.text = "فعال کردن"; break;\n                        case "Disable": _b.text = "غیرفعال کردن"; break;\n                        case "Turn location data off": _b.text = "خاموش کردن داده\u200cی موقعیت"; break;\n                        case "Find a username": _b.text = "پیدا کردن نام کاربری"; break;\n                    }\n                }\n            }\n        }\n' + _old2, 1)
 p.write_text(s)
 print("BotFather/Stickers Persian sweep")
+
+# 2027-01-01 URGENT mahdi: bot commands broke after Persian display layer.
+# Cause: message text length changed but bot_command entities kept old
+# offsets, so tapping a command sent the wrong substring. Rebuild
+# bot_command entities from the translated text; command names stay
+# exactly /start /newbot /mybots /newpack /cancel etc.
+p = root / "TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java"
+s = p.read_text()
+_old = "                messageText = _t;"
+assert _old in s
+_fix = """                messageText = _t;
+                if (messageOwner.entities != null) {
+                    java.util.Iterator<TLRPC.MessageEntity> _it = messageOwner.entities.iterator();
+                    while (_it.hasNext()) {
+                        TLRPC.MessageEntity _e = _it.next();
+                        if (_e instanceof TLRPC.TL_messageEntityBotCommand || _e.offset + _e.length > _t.length()) {
+                            _it.remove();
+                        }
+                    }
+                    java.util.regex.Matcher _m = java.util.regex.Pattern.compile("/[a-zA-Z][a-zA-Z0-9_]*").matcher(_t);
+                    while (_m.find()) {
+                        TLRPC.TL_messageEntityBotCommand _cmd = new TLRPC.TL_messageEntityBotCommand();
+                        _cmd.offset = _m.start();
+                        _cmd.length = _m.end() - _m.start();
+                        messageOwner.entities.add(_cmd);
+                    }
+                }"""
+s = s.replace(_old, _fix)
+p.write_text(s)
+print("Bot command entities rebuilt after Persian display")
